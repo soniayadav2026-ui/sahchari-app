@@ -3,10 +3,12 @@ import { useReducedMotion } from 'motion/react'
 import { useEffect, useState } from 'react'
 import { bioAvailable, bioRegister } from '../services/biometric'
 import { askInstall, onInstallOffer } from '../services/install'
+import { ANALYTICS_AVAILABLE } from '../services/analytics'
 import { HomeScene } from '../art/scenes'
 import { SUBSCRIPTION } from '../config/appConfig'
 import { useVoiceOptions } from '../components/nav'
 import { Btn, Caption, Card, Chip, Field, H1, Screen, Sheet, Tag, fmtDate, SceneSlot, VoiceToggle } from '../components/ui'
+import type { ReactNode } from 'react'
 import { SCENARIOS, evaluate } from '../logic/check'
 import { useStore, uid } from '../state/store'
 import { handDocToRecords } from './care'
@@ -14,83 +16,95 @@ import type { AppData, ScreenId } from '../state/types'
 
 const RESUMABLE: Partial<Record<ScreenId, 1 | 2>> = { life: 1, check: 1, result: 1, share: 1, kit: 2, visit: 2, recask: 2, beforeleave: 2, quickcheck: 2, summary: 2, norec: 2, plan: 2, reminders: 2, rx: 2 }
 
-const sectionH = 'text-[length:calc(13px*var(--ts))] font-bold uppercase tracking-wide'
+/* Home tiles: an icon in a teal circle on top, short facts in small white pills, a label with an arrow at the bottom. */
+const tileBase = 'relative rounded-[26px] p-3.5 flex flex-col gap-2.5 border border-white/80 shadow-[0_8px_22px_rgba(14,107,107,0.12)]'
+const tileTone = { mint: 'bg-gradient-to-br from-[#E6F4F0] to-[#F4FAF8]', warm: 'bg-gradient-to-br from-[#FFF1D9] to-[#FFF9EE]' }
+const pill = 'inline-block max-w-full truncate rounded-2xl bg-white px-3 py-1.5 text-[length:calc(14px*var(--ts))] font-bold text-ink shadow-[0_2px_8px_rgba(14,107,107,0.08)]'
+const tileLabel = 'mt-auto flex items-center justify-between gap-2 text-[length:calc(12.5px*var(--ts))] font-bold uppercase tracking-wide text-teal-dark'
 
-/** Home section 1: her medical history — old prescriptions and medicines, added by camera or gallery. */
+const ICONS = {
+  folder: <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />,
+  steth: <><path d="M6 3v6a4 4 0 0 0 8 0V3" /><path d="M10 13v2a5 5 0 0 0 10 0v-2" /><circle cx="20" cy="11" r="2" /></>,
+  list: <><path d="M9 6h11M9 12h11M9 18h11" /><path d="m3 6 1.5 1.5L7 5M3 12l1.5 1.5L7 11M3 18l1.5 1.5L7 17" /></>,
+  bell: <><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8" /><path d="M10 20a2 2 0 0 0 4 0" /></>,
+  chart: <><path d="M3 20h18" /><path d="m4 15 5-5 4 4 7-7" /></>,
+}
+function TileIcon({ name, tone = 'teal' }: { name: keyof typeof ICONS; tone?: 'teal' | 'marigold' }) {
+  return (
+    <span aria-hidden className={`w-11 h-11 rounded-full flex items-center justify-center shadow-[0_4px_10px_rgba(14,107,107,0.25)] ${tone === 'teal' ? 'bg-teal text-white' : 'bg-marigold text-[#3D2400]'}`}>
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">{ICONS[name]}</svg>
+    </span>
+  )
+}
+const Arrow = () => <span aria-hidden className="text-[length:calc(18px*var(--ts))]">→</span>
+
+/** Home tile 1: her medical history. Only the actions: Camera, Gallery, and See all. */
 function HistorySection() {
   const { t, data, go } = useStore()
-  const history = data.docs
-  const ongoing = [...new Set(data.plan.filter((p) => p.kind === 'med' && p.status !== 'done').map((p) => p.title))]
   const pick = (f?: File) => { if (!f) return; handDocToRecords(f); go('doc') }
   return (
-    <section aria-labelledby="hist-h"><Card className="flex flex-col gap-2.5">
-      <div className="flex items-center gap-2">
-        <span aria-hidden className="w-9 h-9 rounded-xl bg-marigold-soft flex items-center justify-center">📁</span>
-        <div className="flex-1 min-w-0"><h2 id="hist-h" className={`m-0 text-teal-dark ${sectionH}`}>{t.histH}</h2><span className="text-[length:calc(13px*var(--ts))] text-ink-soft">{t.histCount(history.length)}</span></div>
-        {history.length > 0 && <button onClick={() => go('doc')} className="min-h-11 px-2 font-semibold text-teal-dark underline text-[length:calc(14px*var(--ts))]">{t.seeAll}</button>}
+    <section aria-labelledby="hist-h" className={`${tileBase} ${tileTone.mint}`}>
+      <div className="flex items-start justify-between">
+        <TileIcon name="folder" />
+        {data.docs.length > 0 && <button onClick={() => go('doc')} className="min-h-11 px-2 flex items-center gap-1 font-bold text-teal-dark text-[length:calc(14px*var(--ts))]">{t.seeAll} <Arrow /></button>}
       </div>
-      <p className="m-0 text-[length:calc(14px*var(--ts))] text-ink-soft">{t.histSub}</p>
-      {ongoing.length > 0 && <p className="m-0 text-[length:calc(14px*var(--ts))]"><b className="text-teal-dark">{t.histOngoing}:</b> {ongoing.slice(0, 2).join(' · ')}{ongoing.length > 2 ? ' …' : ''}</p>}
       <div className="grid grid-cols-2 gap-2">
         <label className="min-h-12 rounded-full bg-teal text-white font-bold flex items-center justify-center gap-1.5 cursor-pointer">📷 {t.histCamera}<input type="file" accept="image/*" capture="environment" className="sr-only" aria-label={`${t.histH}: ${t.histCamera}`} onChange={(e) => pick(e.target.files?.[0])} /></label>
         <label className="min-h-12 rounded-full bg-white border-2 border-teal text-teal-dark font-bold flex items-center justify-center gap-1.5 cursor-pointer">🖼️ {t.histGallery}<input type="file" accept="image/*,application/pdf" className="sr-only" aria-label={`${t.histH}: ${t.histGallery}`} onChange={(e) => pick(e.target.files?.[0])} /></label>
       </div>
-    </Card></section>
+      <h2 id="hist-h" className={`m-0 ${tileLabel}`}>{t.histH}</h2>
+    </section>
   )
 }
 
-/** Home section 2: the latest doctor visit. Tapping it opens the visit summary. */
-function LastVisitSection() {
-  const { t, data, go, prefs } = useStore()
-  const v = data.visit
-  const had = !!(v.recordingId || v.noRec?.done || v.summaryConfirmed)
-  const ready = !!(v.summaryConfirmed || v.noRec?.done)
-  const target: ScreenId = !had ? 'kit' : v.noRec?.done && !v.recordingId ? 'plan' : 'summary'
-  const when = v.date || v.savedAt
+/** A tappable half-width tile. */
+function Tile({ icon, iconTone, tone = 'mint', label, onClick, disabled, children }: { icon: keyof typeof ICONS; iconTone?: 'teal' | 'marigold'; tone?: keyof typeof tileTone; label: string; onClick: () => void; disabled?: boolean; children: ReactNode }) {
   return (
-    <button onClick={() => go(target)} className="text-left" aria-labelledby="visit-h">
-      <Card tone="mint" className="flex items-center gap-3">
-        <span aria-hidden className="w-10 h-10 rounded-xl bg-white flex items-center justify-center">🩺</span>
-        <span className="flex-1 min-w-0">
-          <span id="visit-h" className={`block text-teal ${sectionH}`}>{t.lastVisitH}</span>
-          {had
-            ? <><b className="block">{when ? fmtDate(when, prefs.lang) : t.lastVisitH}{data.profile?.doctors ? ` · ${data.profile.doctors}` : ''}</b><span className="text-[length:calc(13.5px*var(--ts))] text-ink-soft">{ready ? t.lastVisitOpen : t.lastVisitPending}</span></>
-            : <span className="block text-[length:calc(14.5px*var(--ts))]">{t.lastVisitNone}</span>}
-        </span>
-        <span aria-hidden className="text-teal-dark font-bold text-[length:calc(20px*var(--ts))]">›</span>
-      </Card>
+    <button onClick={onClick} disabled={disabled} className={`${tileBase} ${tileTone[tone]} text-left min-h-[150px]`}>
+      <TileIcon name={icon} tone={iconTone} />
+      <span className="flex flex-col items-start gap-1.5 min-w-0 w-full">{children}</span>
+      <span className={tileLabel}>{label}{!disabled && <Arrow />}</span>
     </button>
   )
 }
 
-/** Home section 3: anything pending. Tapping it goes back to where she left off. */
+/** Home tile 2: the latest doctor visit. Opens the summary, or the visit kit if there was no visit yet. */
+function LastVisitSection() {
+  const { t, data, go, prefs } = useStore()
+  const v = data.visit
+  const had = !!(v.recordingId || v.noRec?.done || v.summaryConfirmed)
+  const target: ScreenId = !had ? 'kit' : v.noRec?.done && !v.recordingId ? 'plan' : 'summary'
+  const when = v.date || v.savedAt
+  return (
+    <Tile icon="steth" label={t.tileVisit} onClick={() => go(target)}>
+      <span className={pill}>{had && when ? fmtDate(when, prefs.lang) : t.tileVisitNone}</span>
+    </Tile>
+  )
+}
+
+/** Home tile 3: anything pending. Tapping it goes to the first thing to do. */
 function TodoSection({ resume }: { resume?: ScreenId }) {
   const { t, data, go } = useStore()
   const v = data.visit
   const now = new Date().toISOString()
   const due = data.plan.filter((p) => p.status !== 'done' && p.remindAt && p.remindAt <= now).length
   const items: { text: string; to: ScreenId }[] = []
-  if (resume) items.push({ text: `${t.todoResume}: ${RESUMABLE[resume] === 1 ? t.door1 : t.door2}`, to: resume })
-  if (v.recordingId && !v.summaryConfirmed) items.push({ text: t.todoSummary, to: 'summary' })
-  if ((v.summaryConfirmed || v.noRec?.done) && !v.rxSaved) items.push({ text: t.todoRx, to: 'rx' })
-  if (due) items.push({ text: t.todoRem(due), to: 'reminders' })
+  if (resume) items.push({ text: t.tileResume, to: resume })
+  if (v.recordingId && !v.summaryConfirmed) items.push({ text: t.tileSummary, to: 'summary' })
+  if ((v.summaryConfirmed || v.noRec?.done) && !v.rxSaved) items.push({ text: t.tileRx, to: 'rx' })
+  if (due) items.push({ text: t.tileDue(due), to: 'reminders' })
   const first = items[0]
   return (
-    <button onClick={() => first && go(first.to)} disabled={!first} className="text-left" aria-labelledby="todo-h">
-      <Card tone="marigold" className="flex items-center gap-3">
-        <span aria-hidden className={`w-10 h-10 rounded-xl flex items-center justify-center font-bold ${first ? 'bg-marigold text-[#3D2400]' : 'bg-white'}`}>{first ? items.length : '✓'}</span>
-        <span className="flex-1 min-w-0">
-          <span id="todo-h" className={`block text-marigold-deep ${sectionH}`}>{t.todoH}</span>
-          {first ? <ul className="m-0 p-0 list-none">{items.slice(0, 3).map((x, i) => <li key={i} className={i === 0 ? 'font-bold' : 'text-[length:calc(13.5px*var(--ts))] text-ink-soft'}>{x.text}</li>)}</ul> : <span className="block">{t.todoNone}</span>}
-        </span>
-        {first && <span aria-hidden className="text-marigold-deep font-bold text-[length:calc(20px*var(--ts))]">›</span>}
-      </Card>
-    </button>
+    <Tile icon="list" iconTone="marigold" tone="warm" label={first ? `${t.tileTodo} · ${items.length}` : t.tileTodo} onClick={() => first && go(first.to)} disabled={!first}>
+      <span className={pill}>{first ? first.text : `✓ ${t.tileTodoNone}`}</span>
+    </Tile>
   )
 }
 
 export function HomeScreen() {
-  const { t, data, go, prefs } = useStore()
+  const { t, data, go, prefs, setPrefs } = useStore()
+  const [askUsage, setAskUsage] = useState(ANALYTICS_AVAILABLE && prefs.analytics === undefined)
+  const answerUsage = (yes: boolean) => { setPrefs({ analytics: yes }); setAskUsage(false) }
   const reduce = useReducedMotion()
   const [open, setOpen] = useState<1 | 2>()
   const name = data.profile?.name ?? ''
@@ -106,7 +120,7 @@ export function HomeScreen() {
   const doneCount = Object.keys(data.milestones).length
 
   return (
-    <div className="h-full flex flex-col">
+    <div className="h-full flex flex-col relative">
       <main className="flex-1 overflow-y-auto px-5 pt-4 pb-3 flex flex-col gap-3 [&>*]:shrink-0">
         <div className="flex items-center gap-3">
           <div className="flex-1 min-w-0">
@@ -132,14 +146,28 @@ export function HomeScreen() {
           <Btn kind="door2" onClick={() => enter(2)} className="!rounded-[24px] min-h-16 flex-col !gap-0"><span>{t.door2}</span><span className="text-[length:calc(12.5px*var(--ts))] font-semibold opacity-85">{t.door2Sub}</span></Btn>
         </div>
         <HistorySection />
-        <LastVisitSection />
-        <TodoSection resume={resume} />
         <div className="grid grid-cols-2 gap-3">
-          <button onClick={() => go('reminders')} className="text-left"><Card tone="marigold" className="h-full"><span className="text-[length:calc(13px*var(--ts))] font-semibold text-marigold-deep">{t.nextRem}</span><b className="block mt-1">{nextRem ? nextRem.title : t.noRem}</b>{nextRem && <span className="text-[length:calc(13px*var(--ts))] text-ink-soft">{fmtDate(nextRem.remindAt, prefs.lang)}</span>}</Card></button>
-          <button onClick={() => go('progress')} className="text-left"><Card tone="mint" className="h-full"><span className="text-[length:calc(13px*var(--ts))] font-semibold text-teal">{t.progressCard}</span><b className="block mt-1">{doneCount} / 5 ✿</b></Card></button>
+          <LastVisitSection />
+          <TodoSection resume={resume} />
+          <Tile icon="bell" iconTone="marigold" tone="warm" label={t.tileRem} onClick={() => go('reminders')}>
+            <span className={pill}>{nextRem ? nextRem.title : t.tileRemNone}</span>
+            {nextRem && <span className="px-1 text-[length:calc(12.5px*var(--ts))] font-semibold text-ink-soft">{fmtDate(nextRem.remindAt, prefs.lang)}</span>}
+          </Tile>
+          <Tile icon="chart" label={t.tileProgress} onClick={() => go('progress')}>
+            <span className={pill}>{doneCount} / 5 ✿</span>
+          </Tile>
         </div>
       </main>
       <div className="px-5 pb-2"><Caption text={t.capHome} /></div>
+      <Sheet open={askUsage} onClose={() => answerUsage(false)} label={t.anaTitle}>
+        <h2 className="font-serif text-[length:calc(22px*var(--ts))] text-teal-dark m-0">{t.anaTitle}</h2>
+        <p className="text-[length:calc(15px*var(--ts))]">{t.anaBody}</p>
+        <p className="text-[length:calc(14px*var(--ts))] text-ink-soft mt-0">{t.anaChange}</p>
+        <div className="flex flex-col gap-2.5">
+          <Btn onClick={() => answerUsage(true)}>{t.anaYes}</Btn>
+          <Btn kind="secondary" onClick={() => answerUsage(false)}>{t.anaNo}</Btn>
+        </div>
+      </Sheet>
     </div>
   )
 }
@@ -199,6 +227,7 @@ export function ProfileScreen() {
         {row(t.kText, t.textSizes[prefs.textSize ?? 'm'], () => setPrefs({ textSize: ({ m: 'l', l: 'xl', xl: 'm' } as const)[prefs.textSize ?? 'm'] }))}
         {row(t.kMic, prefs.mic !== false ? t.onLbl : t.offLbl, () => setPrefs({ mic: prefs.mic === false }))}
         {row(t.changePin, '', () => go('pin', { from: 'profile' }))}
+        {ANALYTICS_AVAILABLE && row(t.anaRow, prefs.analytics ? t.onLbl : t.offLbl, () => { setPrefs({ analytics: !prefs.analytics }); toast(prefs.analytics ? t.anaOffToast : t.anaOnToast) })}
         {canInstall && row(t.kInstall, t.installAdd, async () => { if (await askInstall()) toast(t.installedToast) })}
         {bioOk && row(t.kBio, data.profile?.bioId ? t.onLbl : t.offLbl, async () => {
           if (data.profile?.bioId) { update((d) => ({ ...d, profile: d.profile && { ...d.profile, bioId: undefined } })); toast(t.bioOffToast); return }

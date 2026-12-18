@@ -6,6 +6,7 @@ import { supabase } from '../services/supabase'
 import { currentSession, DEMO_ACCOUNT, signOutEverywhere, toAccount } from '../services/auth'
 import { fetchRemote, pushMilestones, pushProfile } from '../services/remote'
 import { speak, stopSpeaking } from '../services/voice'
+import { screenViewed, setAnalytics } from '../services/analytics'
 
 const PUBLIC_SCREENS: ScreenId[] = ['lang', 'greet', 'signup', 'code', 'signin', 'authwait']
 
@@ -95,6 +96,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     window.addEventListener('popstate', onPop)
     return () => window.removeEventListener('popstate', onPop)
   }, [back])
+
+  // Usage analytics: only after she agreed (prefs.analytics). Only the screen name is sent.
+  useEffect(() => { if (ready) setAnalytics(prefs.analytics === true) }, [ready, prefs.analytics])
+  useEffect(() => { if (ready && prefs.analytics === true) screenViewed(top.s, prefs.lang) }, [ready, prefs.analytics, top.s, prefs.lang])
 
   const persist = useCallback((d: AppData) => { if (accRef.current) local.saveData(accRef.current.id, d) }, [])
   const update: Store['update'] = useCallback((fn) => {

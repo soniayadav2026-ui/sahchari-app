@@ -68,7 +68,7 @@ export interface AppData {
 }
 
 /** voice = Sahchari reads screens aloud; mic = the Speak button is shown (false hides it). */
-export interface Prefs { lang: Lang; voice: boolean; mic?: boolean; textSize?: 'm' | 'l' | 'xl'; reducedMotion?: boolean; onboarded?: boolean; langChosen?: boolean }
+export interface Prefs { lang: Lang; voice: boolean; mic?: boolean; textSize?: 'm' | 'l' | 'xl'; reducedMotion?: boolean; onboarded?: boolean; langChosen?: boolean; analytics?: boolean }
 
 export const emptyData = (): AppData => ({
   version: 1,
