@@ -1,0 +1,58 @@
+[
+ {
+  "screen": "Home",
+  "shown": "Namaste, Asha / Let’s explore your body / DEMO",
+  "spoken": "Do you want to check if something is normal, or are you seeing a doctor? Say check, or doctor.",
+  "said": "check",
+  "result": "Are you still getting periods? / Yes / Stopped more than a y"
+ },
+ {
+  "screen": "Life stage",
+  "shown": "Are you still getting periods? / Yes / Stopped more than a year ago",
+  "spoken": "Are you still getting periods? Say yes, stopped, or not sure.",
+  "said": "yes",
+  "result": "selected: Yes, ✓ 25-34"
+ },
+ {
+  "screen": "Check Q1",
+  "shown": "How full is the pad when you change it? / 1 · Light / 2 · Half",
+  "spoken": "How full is the pad when you change it? 1, Light. 2, Half. 3, Almost full. 4, Soaked through. Tap a picture, or say its number.",
+  "said": "two",
+  "result": "selected: 2 · Half✓"
+ },
+ {
+  "screen": "Check Q2",
+  "shown": "How often do you change your pad on heavy days? / Every 6+ hours / Every 3–4 hours",
+  "spoken": "How often do you change your pad on heavy days? 1, Every 6+ hours. 2, Every 3–4 hours. 3, Every 1–2 hours. 4, Every hour or less. Tap your answer, or say it.",
+  "said": "two",
+  "result": "selected: Every 3–4 hours"
+ },
+ {
+  "screen": "Result (worth)",
+  "shown": "! / Worth getting checked / This is not a diagnosis.",
+  "spoken": "This is worth getting checked. It is not a diagnosis. Send a card to someone you trust?",
+  "said": "yes",
+  "result": "Send to / ✓ Mother / Mother-in-law"
+ },
+ {
+  "screen": "Visit kit",
+  "shown": "ONE-PAGE SUMMARY / Asha, 25-34 / Period check, Fri, 18 December: Worth getting checked",
+  "spoken": "Here is your summary. Add a question, or say save.",
+  "said": "save",
+  "result": "FOR THE DOCTOR / Name / Asha · 25-34"
+ },
+ {
+  "screen": "At the visit",
+  "shown": "FOR THE DOCTOR / Name / Asha · 25-34",
+  "spoken": "Show this summary to your doctor. When you’re ready, say record.",
+  "said": "record",
+  "result": "Has the doctor agreed to recording? / Please ask first. Noth"
+ },
+ {
+  "screen": "Record?",
+  "shown": "Has the doctor agreed to recording? / Please ask first. Nothing is recorded until you tap ",
+  "spoken": "Has the doctor agreed to recording? Say yes, or no.",
+  "said": "no",
+  "result": "No problem. We’ll skip recording. A few short questions will"
+ }
+]
