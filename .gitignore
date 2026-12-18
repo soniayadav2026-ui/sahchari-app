@@ -33,3 +33,6 @@ tests/*.png
 tests/*.log
 .vercel
 .env*.local
+
+.vercel
+.env*
