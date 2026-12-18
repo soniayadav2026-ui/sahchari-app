@@ -22,7 +22,7 @@ if (host?.use) {
 /** True when the viewer's own speech services are in use (shown in the voice notice). */
 export const usingViewerVoice = () => !!dict
 
-type Rec = { lang: string; interimResults: boolean; maxAlternatives: number; start(): void; abort(): void; onresult: ((e: any) => void) | null; onerror: ((e: any) => void) | null; onend: (() => void) | null }
+type Rec = { lang: string; interimResults: boolean; continuous?: boolean; maxAlternatives: number; start(): void; abort(): void; stop?(): void; onresult: ((e: any) => void) | null; onerror: ((e: any) => void) | null; onend: (() => void) | null }
 const SR = (): (new () => Rec) | null => (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition || null
 
 export const listenSupported = () => !!dict || !!SR()
@@ -64,6 +64,46 @@ export function listen(lang: Lang, onText: (t: string) => void, onDone: (err?: s
   r.onend = () => { if (!gotText) onDone('nomatch'); else onDone() }
   r.start()
   return () => r.abort()
+}
+
+/** Live words during a visit recording: keeps listening until stopped (the browser stops after a pause,
+ *  so it is started again). onWords(text, final): interim words replace each other; final ones are kept.
+ *  Returns a stop function. onFail('unsupported' | 'denied' | other) when it cannot run. */
+export function liveTranscribe(lang: Lang, onWords: (text: string, final: boolean) => void, onFail: (err: string) => void) {
+  let on = true
+  if (dict) {
+    const d = dict
+    const offF = d.onFinal(({ text }) => { if (text.trim()) onWords(text.trim(), true) })
+    const offS = d.onState(({ state, reason }) => {
+      if (state !== 'idle' || !on) return
+      if (reason === 'not_granted') { on = false; onFail('denied'); return }
+      if (reason === 'unavailable') { on = false; onFail('unsupported'); return }
+      setTimeout(() => { if (on) d.start(lang === 'hi' ? { language: 'hi' } : undefined).catch(() => {}) }, 250)
+    })
+    d.start(lang === 'hi' ? { language: 'hi' } : undefined).catch((e: { code?: string }) => { on = false; onFail(e?.code === 'not_granted' ? 'denied' : 'unsupported') })
+    return () => { on = false; offF(); offS(); d.stop().catch(() => {}) }
+  }
+  const C = SR()
+  if (!C) { onFail('unsupported'); return () => {} }
+  let r: Rec | null = null
+  const begin = () => {
+    r = new C()
+    r.lang = tag(lang); r.interimResults = true; r.continuous = true; r.maxAlternatives = 1
+    r.onresult = (e) => {
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const text = String(e.results[i][0].transcript || '').trim()
+        if (text) onWords(text, !!e.results[i].isFinal)
+      }
+    }
+    r.onerror = (e) => {
+      if (e.error === 'no-speech' || e.error === 'aborted') return
+      on = false; onFail(e.error === 'not-allowed' || e.error === 'service-not-allowed' ? 'denied' : e.error === 'audio-capture' ? 'busy' : e.error || 'error')
+    }
+    r.onend = () => { if (on) setTimeout(() => { if (on) begin() }, 250) }
+    try { r.start() } catch { on = false; onFail('unsupported') }
+  }
+  begin()
+  return () => { on = false; try { r?.abort() } catch { /* already stopped */ } }
 }
 
 let queue: [string, Lang][] = []

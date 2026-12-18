@@ -133,13 +133,12 @@ function AuthForm({ mode }: { mode: 'signup' | 'signin' }) {
       {AUTH_CONFIGURED || preview ? (
         <>
           <Btn kind="secondary" onClick={google} disabled={busy}><GoogleIcon />{t.google}</Btn>
-          {/* Phone codes show only once SMS is switched on (VITE_PHONE_AUTH=true), or as the demo preview */}
-          {(preview || PHONE_AUTH_ENABLED) && <>
-            <p className="text-center text-ink-soft text-[length:calc(14px*var(--ts))] m-0">{t.orPhone}</p>
-            <Field id="contact" label={t.phoneLbl} value={contact} onChange={(v) => { setContact(v); setErr(undefined) }} placeholder={t.phonePh} inputMode="tel" autoComplete="tel-national" />
-            <Btn onClick={send} disabled={busy || !contact}>{t.sendCode}</Btn>
-          </>}
+          {/* Phone + code. Until SMS is switched on (VITE_PHONE_AUTH=true), Send code stays off with a "coming soon" note. */}
+          <p className="text-center text-ink-soft text-[length:calc(14px*var(--ts))] m-0">{t.orPhone}</p>
+          <Field id="contact" label={t.phoneLbl} value={contact} onChange={(v) => { setContact(v); setErr(undefined) }} placeholder={t.phonePh} inputMode="tel" autoComplete="tel-national" />
+          <Btn onClick={send} disabled={busy || !contact || (!preview && !PHONE_AUTH_ENABLED)}>{t.sendCode}</Btn>
           {preview && <p className="text-[length:calc(13px*var(--ts))] text-ink-soft m-0">{t.demoAuthNote}</p>}
+          {!preview && !PHONE_AUTH_ENABLED && <p className="text-[length:calc(13px*var(--ts))] text-ink-soft m-0">{t.phoneOff}</p>}
         </>
       ) : (
         <Card tone="marigold"><p className="m-0 text-[length:calc(14.5px*var(--ts))]">{t.authNotConfigured}</p></Card>

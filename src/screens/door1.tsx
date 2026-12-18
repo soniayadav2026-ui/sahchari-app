@@ -44,9 +44,9 @@ function PadPic({ level }: { level: number }) {
     </svg>
   )
 }
-function Face({ n }: { n: number }) {
+function Face({ n, size = 40 }: { n: number; size?: number }) {
   const mouth = ['M15 30 Q22 36 29 30', 'M15 31 Q22 34 29 31', 'M15 32 L29 32', 'M15 34 Q22 29 29 34', 'M15 35 Q22 27 29 35'][n]
-  return <svg width="40" height="40" viewBox="0 0 44 44" aria-hidden><circle cx="22" cy="22" r="19" fill={['#CBEBE3', '#E6F4F0', '#FFF1D9', '#FFD9B0', '#FDECEA'][n]} stroke="#0A4F4F" strokeWidth="1.5" /><circle cx="15" cy="18" r="2" fill="#0A4F4F" /><circle cx="29" cy="18" r="2" fill="#0A4F4F" /><path d={mouth} stroke="#0A4F4F" strokeWidth="2" fill="none" strokeLinecap="round" /></svg>
+  return <svg width={size} height={size} viewBox="0 0 44 44" aria-hidden><circle cx="22" cy="22" r="19" fill={['#CBEBE3', '#E6F4F0', '#FFF1D9', '#FFD9B0', '#FDECEA'][n]} stroke="#0A4F4F" strokeWidth="1.5" /><circle cx="15" cy="18" r="2" fill="#0A4F4F" /><circle cx="29" cy="18" r="2" fill="#0A4F4F" /><path d={mouth} stroke="#0A4F4F" strokeWidth="2" fill="none" strokeLinecap="round" /></svg>
 }
 function Coin({ n }: { n: number }) {
   return <svg width="44" height="30" viewBox="0 0 44 30" aria-hidden><circle cx="13" cy="15" r="9" fill="#E7C66A" stroke="#B8952F" /><text x="13" y="19" fontSize="9" textAnchor="middle" fill="#6B5414">₹</text>{n > 0 && <circle cx="33" cy="15" r={[0, 5, 9, 13][n]} fill="#8E1F1A" opacity="0.85" />}</svg>
@@ -64,7 +64,11 @@ export function CheckScreen() {
   const opts: string[] = q.kind === 'days' ? ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10+'] : q.kind === 'yesno' ? [t.yes, t.no, t.notSure] : (t as unknown as Record<string, string[]>)[q.opts!]
   const setAns = (i: number) => update((d) => ({ ...d, check: { ...d.check, answers: { ...d.check.answers, [q.id]: q.kind === 'days' ? i + 1 : i } } }))
   const selected = q.kind === 'days' ? (ans ? ans - 1 : undefined) : ans
-  useVoiceOptions(opts, setAns)
+  // The chosen option pops out for about a second (not with reduced motion)
+  const [pop, setPop] = useState<{ i: number; n: number }>()
+  const pick = (i: number) => { setAns(i); if (!reduce) setPop({ i, n: Date.now() }) }
+  useEffect(() => setPop(undefined), [q.id])
+  useVoiceOptions(opts, pick)
   const next = () => {
     if (step < qs.length - 1) { update((d) => ({ ...d, check: { ...d.check, step: step + 1 } })); return }
     const r = evaluate(c)
@@ -82,26 +86,64 @@ export function CheckScreen() {
       actions={<Btn disabled={selected === undefined} onClick={next}>{step < qs.length - 1 ? t.next : t.seeResult}</Btn>}>
       <SceneSlot><GardenPathScene step={step} total={qs.length} alt={t.periodCheck} /></SceneSlot>
       <AnimatePresence mode="wait">
-        <motion.div key={q.id} initial={{ opacity: 0, x: reduce ? 0 : 24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: reduce ? 0 : -24 }} transition={{ duration: 0.25 }} className="flex flex-col gap-3">
+        <motion.div key={q.id} initial={{ opacity: 0, x: reduce ? 0 : 24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: reduce ? 0 : -24 }} transition={{ duration: 0.25 }} className={`flex flex-col gap-3 ${q.kind === 'pain' ? 'flex-1 !shrink' : ''}`}>
           <H1>{(t as unknown as Record<string, string>)[q.q]}</H1>
           <div role="radiogroup" aria-label={(t as unknown as Record<string, string>)[q.q]} className={q.kind === 'pics' ? 'grid grid-cols-2 gap-2.5' : q.kind === 'days' ? 'grid grid-cols-5 gap-2' : q.kind === 'pain' ? 'grid grid-cols-5 gap-1.5' : 'flex flex-col gap-2.5'}>
             {opts.map((o, i) => {
               const sel = selected === i
-              if (q.kind === 'pics') return (
-                <button key={i} role="radio" aria-checked={sel} onClick={() => setAns(i)} className={`min-h-[112px] rounded-2xl border-2 flex flex-col items-center justify-center gap-1 ${sel ? 'border-teal bg-mint-soft' : 'border-[#D9E3E0] bg-white'}`}>
-                  <PadPic level={i} /><span className="font-semibold text-[length:calc(14.5px*var(--ts))]">{i + 1} · {o}</span>{sel && <span className="sr-only">✓</span>}
-                </button>)
-              if (q.kind === 'days') return <button key={i} role="radio" aria-checked={sel} onClick={() => setAns(i)} className={`h-12 rounded-xl border-2 font-bold ${sel ? 'bg-teal text-white border-teal' : 'bg-white border-[#D9E3E0]'}`}>{o}</button>
-              if (q.kind === 'pain') return (
-                <button key={i} role="radio" aria-checked={sel} onClick={() => setAns(i)} className={`min-h-[84px] rounded-xl border-2 flex flex-col items-center justify-center gap-1 px-0.5 ${sel ? 'border-teal bg-mint-soft' : 'border-[#D9E3E0] bg-white'}`}><Face n={i} /><span className="text-[length:calc(11.5px*var(--ts))] font-semibold leading-tight text-center">{o}</span></button>)
-              return <Choice key={i} selected={sel} onClick={() => setAns(i)} icon={q.id === 'clots' ? <Coin n={i} /> : undefined}>{o}</Choice>
+              const popping = pop?.i === i
+              return (
+                <motion.div key={popping ? `${i}-${pop.n}` : i} data-pop className={`relative ${popping ? 'z-10' : ''}`}
+                  animate={popping ? { scale: [1, 1.12, 1.12, 1] } : { scale: 1 }} transition={popping ? { duration: 1, times: [0, 0.2, 0.75, 1], ease: 'easeOut' } : { duration: 0 }}>
+                  {option(o, i, sel)}
+                </motion.div>)
             })}
           </div>
           {q.kind === 'pics' && <p className="text-[length:calc(12.5px*var(--ts))] text-ink-soft m-0">{t.picNote}</p>}
           <Tag>{t.demoRules}</Tag>
+          {q.kind === 'pain' && selected !== undefined && <BigFace n={selected} label={`${qText} ${opts[selected]}`} reduce={!!reduce} />}
         </motion.div>
       </AnimatePresence>
     </Screen>
+  )
+  function option(o: string, i: number, sel: boolean) {
+              if (q.kind === 'pics') return (
+                <button key={i} role="radio" aria-checked={sel} onClick={() => pick(i)} className={`w-full min-h-[112px] rounded-2xl border-2 flex flex-col items-center justify-center gap-1 ${sel ? 'border-teal bg-mint-soft' : 'border-[#D9E3E0] bg-white'}`}>
+                  <PadPic level={i} /><span className="font-semibold text-[length:calc(14.5px*var(--ts))]">{i + 1} · {o}</span>{sel && <span className="sr-only">✓</span>}
+                </button>)
+              if (q.kind === 'days') return <button key={i} role="radio" aria-checked={sel} onClick={() => pick(i)} className={`w-full h-12 rounded-xl border-2 font-bold ${sel ? 'bg-teal text-white border-teal' : 'bg-white border-[#D9E3E0]'}`}>{o}</button>
+              if (q.kind === 'pain') return (
+                <button key={i} role="radio" aria-checked={sel} onClick={() => pick(i)} className={`w-full min-h-[84px] rounded-xl border-2 flex flex-col items-center justify-center gap-1 px-0.5 ${sel ? 'border-teal bg-mint-soft' : 'border-[#D9E3E0] bg-white'}`}><Face n={i} /><span className="text-[length:calc(11.5px*var(--ts))] font-semibold leading-tight text-center">{o}</span></button>)
+              return <Choice key={i} selected={sel} onClick={() => pick(i)} icon={q.id === 'clots' ? <Coin n={i} /> : undefined}>{o}</Choice>
+  }
+}
+
+/** Last question: the chosen face, as large as the open space below the question allows. */
+function BigFace({ n, label, reduce }: { n: number; label: string; reduce: boolean }) {
+  const box = useRef<HTMLDivElement>(null)
+  const [size, setSize] = useState(0)
+  useEffect(() => {
+    const el = box.current
+    if (!el) return
+    const fit = () => setSize(Math.max(0, Math.min(el.clientWidth, el.clientHeight, 280) - 8))
+    fit()
+    const ro = new ResizeObserver(fit); ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+  // On small phones there is no open space: scroll gently so the big face is in view
+  const face = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const id = setTimeout(() => face.current?.scrollIntoView({ block: 'nearest', behavior: reduce ? 'auto' : 'smooth' }), 150)
+    return () => clearTimeout(id)
+  }, [n, reduce])
+  return (
+    <div ref={box} className="flex-1 min-h-[120px] flex items-center justify-center">
+      <motion.div ref={face} key={n} data-testid="pain-big" role="img" aria-label={label}
+        initial={reduce ? false : { scale: 0.3, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 260, damping: 18 }}
+        className="rounded-full drop-shadow-[0_10px_24px_rgba(14,107,107,0.22)]">
+        {size > 0 && <Face n={n} size={size} />}
+      </motion.div>
+    </div>
   )
 }
 

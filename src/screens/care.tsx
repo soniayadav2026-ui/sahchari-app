@@ -185,12 +185,17 @@ export function CompleteScreen() {
 }
 
 /** Screen 16: photo or file → preview → (simulated) reading → correct → save to records. */
+/** A file picked on Home ("My medical history") waits here for the records screen. */
+let pendingDoc: File | null = null
+export const handDocToRecords = (f: File) => { pendingDoc = f }
+
 export function DocScreen() {
   const { t, data, update, toast, event, prefs } = useStore()
   const [file, setFile] = useState<File | null>(null)
   const [url, setUrl] = useState<string>()
   const [fields, setFields] = useState({ date: '', doctor: '', med: '', test: '' })
   useEffect(() => { if (!file) return; const u = URL.createObjectURL(file); setUrl(u); return () => URL.revokeObjectURL(u) }, [file])
+  useEffect(() => { if (pendingDoc) { pick(pendingDoc); pendingDoc = null } }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const pick = (f?: File) => {
     if (!f) return
     setFile(f)
@@ -201,7 +206,7 @@ export function DocScreen() {
     if (!file) return
     const id = uid()
     await saveBlob(id, file)
-    update((d) => ({ ...d, docs: [{ id: uid(), imageId: id, fileName: file.name, fields, savedAt: new Date().toISOString(), simulated: true }, ...d.docs] }))
+    update((d) => ({ ...d, docs: [{ id: uid(), imageId: id, fileName: file.name, fields, savedAt: new Date().toISOString(), simulated: true, kind: 'history' as const }, ...d.docs] }))
     event('document', fields.test || fields.med || file.name)
     toast(t.docSaved)
     setFile(null); setUrl(undefined)

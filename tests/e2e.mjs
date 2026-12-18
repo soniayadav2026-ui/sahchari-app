@@ -48,7 +48,8 @@ try {
   // ---------- Greeting, sign up, required profile, PIN ----------
   const skipShown = await visible(btn('Skip animation'))
   await shot('greeting')
-  if (skipShown) await click('Skip animation')
+  // the animation may finish (and the button go) before the tap lands
+  if (skipShown) await btn('Skip animation').click({ timeout: 1500 }).catch(() => {})
   await click('Let’s start')
   await shot('signup')
   await click('Use demo account')
@@ -71,7 +72,7 @@ try {
   const bioOffer = await visible(page.getByRole('heading', { name: 'Unlock with fingerprint or face?' }))
   pass('2.bio', 'After the PIN, fingerprint or face unlock is offered (optional)', bioOffer)
   await click('Not now')
-  const homeOk = await visible(page.getByText('Let’s explore your body'))
+  const homeOk = await visible(page.getByText('Your Body Has a Story'))
   await shot('home')
   pass('2.pin', 'PIN set (entered twice) leads to Home', homeOk)
 
@@ -170,7 +171,8 @@ try {
   const trOk = await visible(page.getByText('Simulated transcript').first())
   await shot('transcript')
   await click('Back')
-  await click('See my plan')
+  await click('Next: add my prescription')
+  await click('I don’t have it now')
   await shot('my-plan')
 
   // ---------- Screen 12–13: plan editing, reminders ----------
@@ -250,7 +252,8 @@ try {
   for (let i = 0; i < 5; i++) await page.getByRole('radiogroup').nth(i).getByRole('radio', { name: i === 1 ? 'Yes' : 'No', exact: true }).click()
   await page.locator('#nrn1').fill('Folic acid tablets')
   await shot('no-recording')
-  await click('Answers saved → My plan')
+  await click('Answers saved → Upload medical records')
+  await click('I don’t have it now')
   const nrOk = await visible(page.getByText('Folic acid tablets'))
   pass('10', 'No-recording flow: five questions, answers go into the plan', nrOk)
   // Doctor said no → skip recording path

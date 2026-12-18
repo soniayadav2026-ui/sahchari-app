@@ -6,7 +6,7 @@ import type { AppData, ScreenId } from '../state/types'
 import { usingViewerVoice, listen, listenSupported, matchOption } from '../services/voice'
 import { Btn, Sheet, VoiceToggle } from './ui'
 
-/** Which of the 8 stages are done, judged from what she has actually completed. */
+/** Which of the stages are done, judged from what she has actually completed. */
 export function stageDone(d: AppData): boolean[] {
   return [
     !!d.milestones.m_first,
@@ -14,6 +14,7 @@ export function stageDone(d: AppData): boolean[] {
     !!d.visit.savedAt,
     !!(d.visit.recordingId || d.visit.noRec?.done || d.visit.consent === false),
     !!(d.visit.summaryConfirmed || d.visit.noRec?.done),
+    !!d.visit.rxSaved,
     d.plan.length > 0,
     d.plan.some((p) => p.status === 'done'),
     !!d.milestones.m_visit,
@@ -29,15 +30,15 @@ export function JourneyMap({ open, onClose }: { open: boolean; onClose: () => vo
     <Sheet open={open} onClose={onClose} label={t.stagesH}>
       <h2 className="font-serif text-[length:calc(24px*var(--ts))] text-teal-dark m-0">{t.stagesH}</h2>
       <p className="text-ink-soft text-[length:calc(14.5px*var(--ts))] mt-1 mb-4">{t.stagesSub}</p>
-      <div className="h-2.5 rounded-full bg-mint mb-4 overflow-hidden" role="progressbar" aria-valuemin={0} aria-valuemax={8} aria-valuenow={doneCount} aria-label={`${doneCount} / 8`}>
-        <motion.div className="h-full bg-marigold rounded-full" initial={{ width: 0 }} animate={{ width: `${(doneCount / 8) * 100}%` }} transition={{ duration: reduce ? 0 : 0.6 }} />
+      <div className="h-2.5 rounded-full bg-mint mb-4 overflow-hidden" role="progressbar" aria-valuemin={0} aria-valuemax={STAGES.length} aria-valuenow={doneCount} aria-label={`${doneCount} / ${STAGES.length}`}>
+        <motion.div className="h-full bg-marigold rounded-full" initial={{ width: 0 }} animate={{ width: `${(doneCount / STAGES.length) * 100}%` }} transition={{ duration: reduce ? 0 : 0.6 }} />
       </div>
       <ol className="list-none m-0 p-0 flex flex-col">
         {STAGES.map((s, n) => {
           const here = s.screen === screen
           return (
             <li key={s.id} className="relative pl-12">
-              {n < 7 && <span aria-hidden className={`absolute left-[19px] top-10 w-[3px] h-[calc(100%-24px)] rounded ${done[n] ? 'bg-marigold' : 'bg-[#D7E4E0]'}`} />}
+              {n < STAGES.length - 1 && <span aria-hidden className={`absolute left-[19px] top-10 w-[3px] h-[calc(100%-24px)] rounded ${done[n] ? 'bg-marigold' : 'bg-[#D7E4E0]'}`} />}
               <span aria-hidden className={`absolute left-0 top-2 w-10 h-10 rounded-full flex items-center justify-center font-bold text-[length:calc(15px*var(--ts))] ${done[n] ? 'bg-marigold text-[#3D2400]' : here ? 'bg-teal text-white' : 'bg-white text-teal-dark border-2 border-[#C9D8D4]'}`}>
                 {done[n] ? '✓' : s.id}
               </span>

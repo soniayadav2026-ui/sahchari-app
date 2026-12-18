@@ -4,7 +4,7 @@ export type ScreenId =
   | 'lang' | 'greet' | 'signup' | 'code' | 'about' | 'pin' | 'bio' | 'signin' | 'lock' | 'authwait'
   | 'home' | 'stages' | 'profile' | 'plans'
   | 'life' | 'check' | 'result' | 'share' | 'shared'
-  | 'kit' | 'visit' | 'recask' | 'recording' | 'beforeleave' | 'quickcheck' | 'summary' | 'transcript' | 'norec'
+  | 'kit' | 'visit' | 'recask' | 'recording' | 'beforeleave' | 'quickcheck' | 'summary' | 'transcript' | 'norec' | 'rx'
   | 'plan' | 'reminders' | 'progress' | 'complete' | 'doc' | 'testing'
 
 export type AuthKind = 'demo' | 'google' | 'email' | 'phone'
@@ -33,6 +33,10 @@ export interface VisitState {
   recordingId?: string
   durationMs?: number
   simulated?: boolean
+  /** Live words captured during the recording (only if she turned them on) */
+  liveText?: string[]
+  /** She added the prescription (stage 6) */
+  rxSaved?: boolean
   quickAnswer?: number
   summary?: SummaryLine[]
   summaryConfirmed?: boolean
@@ -41,7 +45,7 @@ export interface VisitState {
 }
 
 export interface PlanItem { id: string; kind: 'test' | 'med' | 'visit'; title: string; when: string; remindAt?: string; status: 'due' | 'snoozed' | 'done'; snoozeUntil?: string; doneAt?: string }
-export interface DocRecord { id: string; imageId?: string; fileName?: string; fields: { date: string; doctor: string; med: string; test: string }; savedAt: string; simulated: boolean }
+export interface DocRecord { id: string; imageId?: string; fileName?: string; fields: { date: string; doctor: string; med: string; test: string }; savedAt: string; simulated: boolean; kind?: 'rx' | 'history' }
 export interface TimelineEvent { at: string; kind: string; text: string }
 
 export type MilestoneId = 'm_first' | 'm_understand' | 'm_prepared' | 'm_plan' | 'm_visit'

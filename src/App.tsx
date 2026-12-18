@@ -9,6 +9,7 @@ import type { ScreenId } from './state/types'
 import { AboutScreen, AuthWaitScreen, CodeScreen, GreetScreen, LangScreen, LockScreen, PinScreen, BioScreen, SignInScreen, SignUpScreen } from './screens/onboarding'
 import { HomeScreen, PlansScreen, ProfileScreen, TestingScreen } from './screens/home'
 import { CheckScreen, LifeScreen, ResultScreen, ShareScreen, SharedScreen } from './screens/door1'
+import { RxScreen } from './screens/rx'
 import { BeforeLeaveScreen, KitScreen, NoRecScreen, QuickCheckScreen, RecAskScreen, RecordingScreen, SummaryScreen, TranscriptScreen, VisitScreen } from './screens/door2'
 import { CompleteScreen, DocScreen, PlanScreen, ProgressScreen, RemindersScreen } from './screens/care'
 
@@ -16,7 +17,7 @@ const SCREENS: Record<ScreenId, ComponentType> = {
   lang: LangScreen, greet: GreetScreen, signup: SignUpScreen, code: CodeScreen, about: AboutScreen, pin: PinScreen, bio: BioScreen, signin: SignInScreen, lock: LockScreen, authwait: AuthWaitScreen,
   home: HomeScreen, stages: HomeScreen, profile: ProfileScreen, plans: PlansScreen, testing: TestingScreen,
   life: LifeScreen, check: CheckScreen, result: ResultScreen, share: ShareScreen, shared: SharedScreen,
-  kit: KitScreen, visit: VisitScreen, recask: RecAskScreen, recording: RecordingScreen, beforeleave: BeforeLeaveScreen, quickcheck: QuickCheckScreen, summary: SummaryScreen, transcript: TranscriptScreen, norec: NoRecScreen,
+  kit: KitScreen, visit: VisitScreen, recask: RecAskScreen, recording: RecordingScreen, beforeleave: BeforeLeaveScreen, quickcheck: QuickCheckScreen, summary: SummaryScreen, transcript: TranscriptScreen, norec: NoRecScreen, rx: RxScreen,
   plan: PlanScreen, reminders: RemindersScreen, progress: ProgressScreen, complete: CompleteScreen, doc: DocScreen,
 }
 const NO_TABS: ScreenId[] = ['lang', 'greet', 'signup', 'code', 'signin', 'about', 'pin', 'bio', 'lock', 'authwait', 'recording']

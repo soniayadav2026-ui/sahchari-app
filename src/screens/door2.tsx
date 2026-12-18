@@ -2,7 +2,8 @@ import { motion, useReducedMotion } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
 import { ConsultScene } from '../art/scenes'
 import { useVoiceOptions } from '../components/nav'
-import { Btn, Card, Choice, Field, H1, Screen, Tag, Waveform, fmtDate , SceneSlot } from '../components/ui'
+import { Btn, Card, Choice, Field, H1, Screen, Sheet, Tag, Waveform, fmtDate , SceneSlot } from '../components/ui'
+import { liveTranscribe } from '../services/voice'
 import { loadBlob, saveBlob } from '../services/local'
 import { openRecorder, recordingSupported, type Recorder } from '../services/recorder'
 import { useStore, uid } from '../state/store'
@@ -135,7 +136,26 @@ const mmss = (ms: number) => `${String(Math.floor(ms / 60000)).padStart(2, '0')}
 
 /** Screen 10b: recording with timer, live waveform, pause/resume and stop. */
 export function RecordingScreen() {
-  const { t, update, go, event } = useStore()
+  const { t, update, go, event, prefs } = useStore()
+  // Live words: off until she turns them on and agrees to the speech service (it may send sound to its servers)
+  const [live, setLive] = useState(false)
+  const [ask, setAsk] = useState(false)
+  const [lines, setLines] = useState<string[]>([])
+  const [interim, setInterim] = useState('')
+  const [liveErr, setLiveErr] = useState<string>()
+  const stopLive = useRef<(() => void) | null>(null)
+  const linesRef = useRef<string[]>([])
+  linesRef.current = lines
+  const listBox = useRef<HTMLDivElement>(null)
+  const startWords = () => {
+    stopLive.current?.()
+    stopLive.current = liveTranscribe(prefs.lang, (text, final) => {
+      if (final) { setLines((l) => [...l, text]); setInterim('') } else setInterim(text)
+    }, (err) => { setLiveErr(err === 'denied' ? t.liveDenied : t.liveFail); setLive(false); stopLive.current = null })
+  }
+  const endWords = () => { stopLive.current?.(); stopLive.current = null; setInterim('') }
+  useEffect(() => () => { stopLive.current?.() }, [])
+  useEffect(() => { listBox.current?.scrollTo({ top: listBox.current.scrollHeight }) }, [lines, interim])
   const [ms, setMs] = useState(0)
   const [lvl, setLvl] = useState(0)
   const [paused, setPaused] = useState(false)
@@ -154,18 +174,19 @@ export function RecordingScreen() {
   }, [go])
   const togglePause = () => {
     const r = activeRecorder!
-    if (r.state() === 'recording') { acc.current.total += Date.now() - acc.current.since; r.pause(); setPaused(true) }
-    else { acc.current.since = Date.now(); r.resume(); setPaused(false) }
+    if (r.state() === 'recording') { acc.current.total += Date.now() - acc.current.since; r.pause(); setPaused(true); if (live) endWords() }
+    else { acc.current.since = Date.now(); r.resume(); setPaused(false); if (live) startWords() }
   }
   const stop = async () => {
     const r = activeRecorder!
     setSaving(true)
     const dur = acc.current.total + (r.state() === 'recording' ? Date.now() - acc.current.since : 0)
+    endWords()
     const blob = await r.stop()
     activeRecorder = null
     const id = uid()
     await saveBlob(id, blob)
-    update((d) => ({ ...d, visit: { ...d.visit, recordingId: id, durationMs: dur, simulated: true, stage: 'recorded', summary: undefined, summaryConfirmed: false, quickAnswer: undefined } }))
+    update((d) => ({ ...d, visit: { ...d.visit, recordingId: id, durationMs: dur, simulated: true, liveText: linesRef.current.length ? linesRef.current : undefined, stage: 'recorded', summary: undefined, summaryConfirmed: false, quickAnswer: undefined } }))
     event('visit', 'recorded')
     setTimeout(() => go(data_hasQuestions() ? 'beforeleave' : 'quickcheck', {}, { replace: true }), 900)
   }
@@ -184,6 +205,35 @@ export function RecordingScreen() {
       </div>
       {saving && <motion.p className="text-center font-semibold text-teal-dark" animate={{ opacity: [0.4, 1, 0.4] }} transition={{ duration: 1.2, repeat: Infinity }}>{t.preparing}</motion.p>}
       <p className="text-[length:calc(14px*var(--ts))] text-ink-soft m-0 text-center">🔒 {t.savedTo}</p>
+      {!saving && (live ? (
+        <section aria-label={t.liveH} className="flex-1 !shrink min-h-[160px] flex flex-col gap-2 bg-white/90 border border-[#D9E3E0] rounded-2xl p-3 shadow-[0_4px_14px_rgba(14,107,107,0.08)]">
+          <div className="flex items-center gap-2">
+            <span className={`w-2.5 h-2.5 rounded-full ${paused ? 'bg-marigold' : 'bg-danger animate-pulse'}`} aria-hidden />
+            <b className="flex-1 text-teal-dark text-[length:calc(15px*var(--ts))]">{t.liveH}</b>
+            <button onClick={() => { endWords(); setLive(false) }} className="min-h-11 px-3 rounded-full text-[length:calc(13px*var(--ts))] font-semibold text-teal-dark underline">{t.liveOff}</button>
+          </div>
+          <div ref={listBox} data-testid="live-words" aria-live="polite" className="flex-1 min-h-0 max-h-[40vh] overflow-y-auto flex flex-col gap-1.5 text-[length:calc(15.5px*var(--ts))] leading-snug">
+            {lines.length === 0 && !interim && <p className="m-0 text-ink-soft">{paused ? t.livePaused : t.liveEmpty}</p>}
+            {lines.map((l, i) => <p key={i} className="m-0">{l}</p>)}
+            {interim && <p className="m-0 text-ink-soft italic">{interim}</p>}
+            {paused && lines.length > 0 && <p className="m-0 text-marigold-deep text-[length:calc(13px*var(--ts))] font-semibold">{t.livePaused}</p>}
+          </div>
+          <p className="m-0 text-[length:calc(12.5px*var(--ts))] text-ink-soft">{t.liveNote}</p>
+        </section>
+      ) : (
+        <div className="flex flex-col items-center gap-2">
+          <Btn kind="secondary" onClick={() => { setLiveErr(undefined); setAsk(true) }}>{t.liveOn}</Btn>
+          {liveErr && <p role="alert" className="m-0 text-center text-danger font-semibold text-[length:calc(14px*var(--ts))]">⚠ {liveErr}</p>}
+        </div>
+      ))}
+      <Sheet open={ask} onClose={() => setAsk(false)} label={t.liveAskH}>
+        <H1>{t.liveAskH}</H1>
+        <p className="m-0">{t.liveAskBody}</p>
+        <div className="flex flex-col gap-2 mt-3">
+          <Btn onClick={() => { setAsk(false); setLive(true); setLines([]); if (!paused) startWords() }}>{t.liveAgree}</Btn>
+          <Btn kind="ghost" onClick={() => setAsk(false)}>{t.liveNo}</Btn>
+        </div>
+      </Sheet>
     </Screen>
   )
 }
@@ -269,11 +319,11 @@ export function SummaryScreen() {
     event('visit', 'summary')
     award('m_plan')
     toast(t.summarySaved)
-    go('plan')
+    go('rx')
   }
   return (
     <Screen title={t.summaryH} step="11" caption={t.capSummary} actions={<>
-      <Btn onClick={toPlan}>{t.seePlan}</Btn>
+      <Btn onClick={toPlan}>{t.nextRx}</Btn>
       <Btn kind="secondary" onClick={() => go('transcript')}>{t.seeTranscript}</Btn>
     </>}>
       <Tag>{t.simulated}</Tag>
@@ -295,9 +345,17 @@ export function SummaryScreen() {
 }
 
 export function TranscriptScreen() {
-  const { t } = useStore()
+  const { t, data } = useStore()
+  const liveText = data.visit.liveText
   return (
     <Screen title={t.trTitle} step="10" caption={t.trCheck}>
+      {liveText && liveText.length > 0 && (
+        <Card>
+          <b className="block text-teal-dark mb-2">{t.liveSaved}</b>
+          <div className="flex flex-col gap-1.5">{liveText.map((l, i) => <p key={i} className="m-0">{l}</p>)}</div>
+          <p className="m-0 mt-2 text-[length:calc(12.5px*var(--ts))] text-ink-soft">{t.liveNote}</p>
+        </Card>
+      )}
       <Tag>{t.simulated}</Tag>
       <Card tone="marigold"><p className="m-0 text-[length:calc(14px*var(--ts))]">{t.trSim}</p></Card>
       <PlayRecording />
@@ -333,10 +391,10 @@ export function NoRecScreen() {
     })
     event('visit', 'norec')
     award('m_plan')
-    go('plan', {}, { replace: true })
+    go('rx', {}, { replace: true })
   }
   return (
-    <Screen title={t.noRecTitle} step="11" caption={t.nq[0]} actions={<Btn onClick={save}>{t.answersSaved} → {t.planTitle}</Btn>}>
+    <Screen title={t.noRecTitle} step="11" caption={t.nq[0]} actions={<Btn onClick={save}>{t.answersSaved} → {t.rxTitle}</Btn>}>
       <Card tone="mint"><b>{t.noH}</b> <span>{t.noBody}</span><p className="m-0 text-[length:calc(13.5px*var(--ts))] text-ink-soft mt-1">{t.noRecSub}</p></Card>
       {t.nq.map((q, i) => (
         <motion.div key={i} initial={{ opacity: 0, y: reduce ? 0 : 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: reduce ? 0 : i * 0.05 }}>

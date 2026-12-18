@@ -1,5 +1,5 @@
 import { DEMO_ONLY } from '../config/appConfig'
-import { motion, useReducedMotion } from 'motion/react'
+import { useReducedMotion } from 'motion/react'
 import { useEffect, useState } from 'react'
 import { bioAvailable, bioRegister } from '../services/biometric'
 import { askInstall, onInstallOffer } from '../services/install'
@@ -9,9 +9,85 @@ import { useVoiceOptions } from '../components/nav'
 import { Btn, Caption, Card, Chip, Field, H1, Screen, Sheet, Tag, fmtDate, SceneSlot, VoiceToggle } from '../components/ui'
 import { SCENARIOS, evaluate } from '../logic/check'
 import { useStore, uid } from '../state/store'
+import { handDocToRecords } from './care'
 import type { AppData, ScreenId } from '../state/types'
 
-const RESUMABLE: Partial<Record<ScreenId, 1 | 2>> = { life: 1, check: 1, result: 1, share: 1, kit: 2, visit: 2, recask: 2, beforeleave: 2, quickcheck: 2, summary: 2, norec: 2, plan: 2, reminders: 2 }
+const RESUMABLE: Partial<Record<ScreenId, 1 | 2>> = { life: 1, check: 1, result: 1, share: 1, kit: 2, visit: 2, recask: 2, beforeleave: 2, quickcheck: 2, summary: 2, norec: 2, plan: 2, reminders: 2, rx: 2 }
+
+const sectionH = 'text-[length:calc(13px*var(--ts))] font-bold uppercase tracking-wide'
+
+/** Home section 1: her medical history — old prescriptions and medicines, added by camera or gallery. */
+function HistorySection() {
+  const { t, data, go } = useStore()
+  const history = data.docs
+  const ongoing = [...new Set(data.plan.filter((p) => p.kind === 'med' && p.status !== 'done').map((p) => p.title))]
+  const pick = (f?: File) => { if (!f) return; handDocToRecords(f); go('doc') }
+  return (
+    <section aria-labelledby="hist-h"><Card className="flex flex-col gap-2.5">
+      <div className="flex items-center gap-2">
+        <span aria-hidden className="w-9 h-9 rounded-xl bg-marigold-soft flex items-center justify-center">📁</span>
+        <div className="flex-1 min-w-0"><h2 id="hist-h" className={`m-0 text-teal-dark ${sectionH}`}>{t.histH}</h2><span className="text-[length:calc(13px*var(--ts))] text-ink-soft">{t.histCount(history.length)}</span></div>
+        {history.length > 0 && <button onClick={() => go('doc')} className="min-h-11 px-2 font-semibold text-teal-dark underline text-[length:calc(14px*var(--ts))]">{t.seeAll}</button>}
+      </div>
+      <p className="m-0 text-[length:calc(14px*var(--ts))] text-ink-soft">{t.histSub}</p>
+      {ongoing.length > 0 && <p className="m-0 text-[length:calc(14px*var(--ts))]"><b className="text-teal-dark">{t.histOngoing}:</b> {ongoing.slice(0, 2).join(' · ')}{ongoing.length > 2 ? ' …' : ''}</p>}
+      <div className="grid grid-cols-2 gap-2">
+        <label className="min-h-12 rounded-full bg-teal text-white font-bold flex items-center justify-center gap-1.5 cursor-pointer">📷 {t.histCamera}<input type="file" accept="image/*" capture="environment" className="sr-only" aria-label={`${t.histH}: ${t.histCamera}`} onChange={(e) => pick(e.target.files?.[0])} /></label>
+        <label className="min-h-12 rounded-full bg-white border-2 border-teal text-teal-dark font-bold flex items-center justify-center gap-1.5 cursor-pointer">🖼️ {t.histGallery}<input type="file" accept="image/*,application/pdf" className="sr-only" aria-label={`${t.histH}: ${t.histGallery}`} onChange={(e) => pick(e.target.files?.[0])} /></label>
+      </div>
+    </Card></section>
+  )
+}
+
+/** Home section 2: the latest doctor visit. Tapping it opens the visit summary. */
+function LastVisitSection() {
+  const { t, data, go, prefs } = useStore()
+  const v = data.visit
+  const had = !!(v.recordingId || v.noRec?.done || v.summaryConfirmed)
+  const ready = !!(v.summaryConfirmed || v.noRec?.done)
+  const target: ScreenId = !had ? 'kit' : v.noRec?.done && !v.recordingId ? 'plan' : 'summary'
+  const when = v.date || v.savedAt
+  return (
+    <button onClick={() => go(target)} className="text-left" aria-labelledby="visit-h">
+      <Card tone="mint" className="flex items-center gap-3">
+        <span aria-hidden className="w-10 h-10 rounded-xl bg-white flex items-center justify-center">🩺</span>
+        <span className="flex-1 min-w-0">
+          <span id="visit-h" className={`block text-teal ${sectionH}`}>{t.lastVisitH}</span>
+          {had
+            ? <><b className="block">{when ? fmtDate(when, prefs.lang) : t.lastVisitH}{data.profile?.doctors ? ` · ${data.profile.doctors}` : ''}</b><span className="text-[length:calc(13.5px*var(--ts))] text-ink-soft">{ready ? t.lastVisitOpen : t.lastVisitPending}</span></>
+            : <span className="block text-[length:calc(14.5px*var(--ts))]">{t.lastVisitNone}</span>}
+        </span>
+        <span aria-hidden className="text-teal-dark font-bold text-[length:calc(20px*var(--ts))]">›</span>
+      </Card>
+    </button>
+  )
+}
+
+/** Home section 3: anything pending. Tapping it goes back to where she left off. */
+function TodoSection({ resume }: { resume?: ScreenId }) {
+  const { t, data, go } = useStore()
+  const v = data.visit
+  const now = new Date().toISOString()
+  const due = data.plan.filter((p) => p.status !== 'done' && p.remindAt && p.remindAt <= now).length
+  const items: { text: string; to: ScreenId }[] = []
+  if (resume) items.push({ text: `${t.todoResume}: ${RESUMABLE[resume] === 1 ? t.door1 : t.door2}`, to: resume })
+  if (v.recordingId && !v.summaryConfirmed) items.push({ text: t.todoSummary, to: 'summary' })
+  if ((v.summaryConfirmed || v.noRec?.done) && !v.rxSaved) items.push({ text: t.todoRx, to: 'rx' })
+  if (due) items.push({ text: t.todoRem(due), to: 'reminders' })
+  const first = items[0]
+  return (
+    <button onClick={() => first && go(first.to)} disabled={!first} className="text-left" aria-labelledby="todo-h">
+      <Card tone="marigold" className="flex items-center gap-3">
+        <span aria-hidden className={`w-10 h-10 rounded-xl flex items-center justify-center font-bold ${first ? 'bg-marigold text-[#3D2400]' : 'bg-white'}`}>{first ? items.length : '✓'}</span>
+        <span className="flex-1 min-w-0">
+          <span id="todo-h" className={`block text-marigold-deep ${sectionH}`}>{t.todoH}</span>
+          {first ? <ul className="m-0 p-0 list-none">{items.slice(0, 3).map((x, i) => <li key={i} className={i === 0 ? 'font-bold' : 'text-[length:calc(13.5px*var(--ts))] text-ink-soft'}>{x.text}</li>)}</ul> : <span className="block">{t.todoNone}</span>}
+        </span>
+        {first && <span aria-hidden className="text-marigold-deep font-bold text-[length:calc(20px*var(--ts))]">›</span>}
+      </Card>
+    </button>
+  )
+}
 
 export function HomeScreen() {
   const { t, data, go, prefs } = useStore()
@@ -55,11 +131,9 @@ export function HomeScreen() {
           <Btn onClick={() => enter(1)} className="!rounded-[24px] min-h-16 flex-col !gap-0"><span>{t.door1}</span><span className="text-[length:calc(12.5px*var(--ts))] font-semibold opacity-85">{t.door1Sub}</span></Btn>
           <Btn kind="door2" onClick={() => enter(2)} className="!rounded-[24px] min-h-16 flex-col !gap-0"><span>{t.door2}</span><span className="text-[length:calc(12.5px*var(--ts))] font-semibold opacity-85">{t.door2Sub}</span></Btn>
         </div>
-        {resume && (
-          <motion.button initial={{ opacity: 0, y: reduce ? 0 : 6 }} animate={{ opacity: 1, y: 0 }} onClick={() => go(resume)} className="text-left">
-            <Card tone="mint" className="flex items-center gap-3"><span className="flex-1"><b className="block text-teal-dark">{t.resumeH}</b><span className="text-[length:calc(14px*var(--ts))] text-ink-soft">{RESUMABLE[resume] === 1 ? t.door1 : t.door2}</span></span><Tag tone="mint">{t.resume} →</Tag></Card>
-          </motion.button>
-        )}
+        <HistorySection />
+        <LastVisitSection />
+        <TodoSection resume={resume} />
         <div className="grid grid-cols-2 gap-3">
           <button onClick={() => go('reminders')} className="text-left"><Card tone="marigold" className="h-full"><span className="text-[length:calc(13px*var(--ts))] font-semibold text-marigold-deep">{t.nextRem}</span><b className="block mt-1">{nextRem ? nextRem.title : t.noRem}</b>{nextRem && <span className="text-[length:calc(13px*var(--ts))] text-ink-soft">{fmtDate(nextRem.remindAt, prefs.lang)}</span>}</Card></button>
           <button onClick={() => go('progress')} className="text-left"><Card tone="mint" className="h-full"><span className="text-[length:calc(13px*var(--ts))] font-semibold text-teal">{t.progressCard}</span><b className="block mt-1">{doneCount} / 5 ✿</b></Card></button>
