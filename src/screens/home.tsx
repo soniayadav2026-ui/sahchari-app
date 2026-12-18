@@ -2,6 +2,7 @@ import { DEMO_ONLY } from '../config/appConfig'
 import { motion, useReducedMotion } from 'motion/react'
 import { useEffect, useState } from 'react'
 import { bioAvailable, bioRegister } from '../services/biometric'
+import { askInstall, onInstallOffer } from '../services/install'
 import { HomeScene } from '../art/scenes'
 import { SUBSCRIPTION } from '../config/appConfig'
 import { useVoiceOptions } from '../components/nav'
@@ -85,6 +86,8 @@ export function ProfileScreen() {
   const [confirm, setConfirm] = useState(false)
   const [bioOk, setBioOk] = useState(false)
   useEffect(() => { bioAvailable().then(setBioOk) }, [])
+  const [canInstall, setCanInstall] = useState(false)
+  useEffect(() => onInstallOffer(setCanInstall), [])
   const { signOut } = useStore()
   const p = data.profile
   const s = subInfo(data)
@@ -122,6 +125,7 @@ export function ProfileScreen() {
         {row(t.kText, t.textSizes[prefs.textSize ?? 'm'], () => setPrefs({ textSize: ({ m: 'l', l: 'xl', xl: 'm' } as const)[prefs.textSize ?? 'm'] }))}
         {row(t.kMic, prefs.mic !== false ? t.onLbl : t.offLbl, () => setPrefs({ mic: prefs.mic === false }))}
         {row(t.changePin, '', () => go('pin', { from: 'profile' }))}
+        {canInstall && row(t.kInstall, t.installAdd, async () => { if (await askInstall()) toast(t.installedToast) })}
         {bioOk && row(t.kBio, data.profile?.bioId ? t.onLbl : t.offLbl, async () => {
           if (data.profile?.bioId) { update((d) => ({ ...d, profile: d.profile && { ...d.profile, bioId: undefined } })); toast(t.bioOffToast); return }
           try { const id = await bioRegister(data.profile?.name ?? ''); update((d) => ({ ...d, profile: d.profile && { ...d.profile, bioId: id } })); toast(t.bioOnToast) } catch { toast(t.bioFail, 'error') }
