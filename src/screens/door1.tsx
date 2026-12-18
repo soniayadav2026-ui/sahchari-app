@@ -6,7 +6,7 @@ import { Btn, Card, Choice, Chip, H1, Screen, Tag, Waveform , SceneSlot } from '
 import { evaluate, questionsFor } from '../logic/check'
 import { STRINGS, type Lang } from '../i18n/strings'
 import { openRecorder, recordingSupported, type Recorder } from '../services/recorder'
-import { renderCard, shareFiles } from '../services/share'
+import { renderCard, saveFiles, shareFiles } from '../services/share'
 import { saveBlob, loadBlob } from '../services/local'
 import { useStore, uid } from '../state/store'
 
@@ -225,9 +225,20 @@ export function ShareScreen() {
       go('shared', {}, { replace: true })
     } finally { setBusy(false) }
   }
+  /** Download only the card picture, and stay on this screen. */
+  const saveCard = async () => {
+    setBusy(true)
+    try {
+      const png = await renderCard(card)
+      const outcome = await saveFiles([new File([png], 'sahchari-card.png', { type: 'image/png' })])
+      if (outcome === 'failed') toast(t.shareFailed, 'error')
+      else toast(outcome === 'cancelled' ? t.shareCancelled : t.downloadedH)
+    } finally { setBusy(false) }
+  }
   return (
     <Screen title={t.shareTitle} step="7" caption={t.capShare} actions={<>
       <Btn onClick={send} disabled={busy}>{t.shareBtn}</Btn>
+      <Btn kind="secondary" onClick={saveCard} disabled={busy}><span aria-hidden>⤓</span> {t.downloadCard}</Btn>
       <Btn kind="ghost" onClick={() => go('kit', {}, { replace: true })}>{t.skip}</Btn>
     </>}>
       <fieldset className="border-0 p-0 m-0"><legend className="font-bold text-teal-dark mb-2">{t.sendTo}</legend>

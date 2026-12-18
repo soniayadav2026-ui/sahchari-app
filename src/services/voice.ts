@@ -67,10 +67,14 @@ export function listen(lang: Lang, onText: (t: string) => void, onDone: (err?: s
 }
 
 /** Live words during a visit recording: keeps listening until stopped (the browser stops after a pause,
- *  so it is started again). onWords(text, final): interim words replace each other; final ones are kept.
+ *  so it is started again). onWords(text, final, confidence): interim words replace each other; final ones are kept.
+ *  confidence (0–1) is how sure the browser is; 0 or undefined means it did not say.
+ *  mixed: listen for Hindi and English together, whatever her app language. The Hindi (India) model is used,
+ *  because it is trained on Hindi with English words mixed in (and keeps English words in English letters).
  *  Returns a stop function. onFail('unsupported' | 'denied' | other) when it cannot run. */
-export function liveTranscribe(lang: Lang, onWords: (text: string, final: boolean) => void, onFail: (err: string) => void) {
+export function liveTranscribe(lang: Lang, onWords: (text: string, final: boolean, confidence?: number) => void, onFail: (err: string) => void, opts: { mixed?: boolean } = {}) {
   let on = true
+  const speechLang: Lang = opts.mixed ? 'hi' : lang
   if (dict) {
     const d = dict
     const offF = d.onFinal(({ text }) => { if (text.trim()) onWords(text.trim(), true) })
@@ -78,9 +82,9 @@ export function liveTranscribe(lang: Lang, onWords: (text: string, final: boolea
       if (state !== 'idle' || !on) return
       if (reason === 'not_granted') { on = false; onFail('denied'); return }
       if (reason === 'unavailable') { on = false; onFail('unsupported'); return }
-      setTimeout(() => { if (on) d.start(lang === 'hi' ? { language: 'hi' } : undefined).catch(() => {}) }, 250)
+      setTimeout(() => { if (on) d.start(speechLang === 'hi' ? { language: 'hi' } : undefined).catch(() => {}) }, 250)
     })
-    d.start(lang === 'hi' ? { language: 'hi' } : undefined).catch((e: { code?: string }) => { on = false; onFail(e?.code === 'not_granted' ? 'denied' : 'unsupported') })
+    d.start(speechLang === 'hi' ? { language: 'hi' } : undefined).catch((e: { code?: string }) => { on = false; onFail(e?.code === 'not_granted' ? 'denied' : 'unsupported') })
     return () => { on = false; offF(); offS(); d.stop().catch(() => {}) }
   }
   const C = SR()
@@ -88,11 +92,12 @@ export function liveTranscribe(lang: Lang, onWords: (text: string, final: boolea
   let r: Rec | null = null
   const begin = () => {
     r = new C()
-    r.lang = tag(lang); r.interimResults = true; r.continuous = true; r.maxAlternatives = 1
+    r.lang = tag(speechLang); r.interimResults = true; r.continuous = true; r.maxAlternatives = 1
     r.onresult = (e) => {
       for (let i = e.resultIndex; i < e.results.length; i++) {
         const text = String(e.results[i][0].transcript || '').trim()
-        if (text) onWords(text, !!e.results[i].isFinal)
+        const conf = Number(e.results[i][0].confidence)
+        if (text) onWords(text, !!e.results[i].isFinal, Number.isFinite(conf) && conf > 0 ? conf : undefined)
       }
     }
     r.onerror = (e) => {

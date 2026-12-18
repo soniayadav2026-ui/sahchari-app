@@ -59,7 +59,8 @@ try {
   check('To do → goes back to the prescription step', await has(p.getByRole('heading', { name: 'Add your prescription' })))
   // camera upload, check lines, make the plan
   await p.locator('input[capture="environment"]').setInputFiles(photo); await p.waitForTimeout(700)
-  check('Read lines are shown and labelled Simulated', await has(p.getByText('Simulated reading', { exact: false })) && (await p.getByRole('textbox', { name: /^Line \d$/ }).count()) === 3)
+  await p.getByText('could not be read clearly', { exact: false }).first().waitFor({ timeout: 90000 }).catch(() => {}) // the photo is read on the phone first
+  check('Unreadable photo: example lines, clearly marked as an example', await has(p.getByText('could not be read clearly', { exact: false })) && await has(p.getByText('Simulated · example only')) && (await p.getByRole('textbox', { name: /^Line \d$/ }).count()) === 3)
   await p.screenshot({ path: `tests/shots/rx-check-${W}.png`, fullPage: true })
   await p.getByRole('textbox', { name: 'Line 1' }).fill('Iron tablet, twice a day, 2 months')
   await p.getByRole('button', { name: /^Remove: Come back/ }).click(); await p.waitForTimeout(500)

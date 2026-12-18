@@ -54,6 +54,11 @@ export async function shareFiles(files: File[], text: string): Promise<ShareOutc
   if (nav.share && nav.canShare?.({ files })) {
     try { await nav.share({ files, text }); return 'shared' } catch (e) { if ((e as Error).name === 'AbortError') return 'cancelled' }
   }
+  return saveFiles(files)
+}
+
+/** Save files to the phone or computer, without the share menu. Inside the Claude viewer, its own save is used. */
+export async function saveFiles(files: File[]): Promise<ShareOutcome> {
   const dl = await viewerDownloads()
   if (dl === undefined) { for (const f of files) download(f, f.name); return 'downloaded' }
   if (dl === null) return 'failed'

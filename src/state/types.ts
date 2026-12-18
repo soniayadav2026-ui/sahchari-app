@@ -35,6 +35,8 @@ export interface VisitState {
   simulated?: boolean
   /** Live words captured during the recording (only if she turned them on) */
   liveText?: string[]
+  /** Live-word lines the speech service was not sure about (low confidence): she may want to ask again. */
+  liveUnclear?: string[]
   /** She added the prescription (stage 6) */
   rxSaved?: boolean
   quickAnswer?: number

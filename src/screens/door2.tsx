@@ -7,6 +7,7 @@ import { liveTranscribe } from '../services/voice'
 import { loadBlob, saveBlob } from '../services/local'
 import { openRecorder, recordingSupported, type Recorder } from '../services/recorder'
 import { useStore, uid } from '../state/store'
+import { suggestQuestions } from '../logic/suggest'
 import type { PlanItem, SummaryLine } from '../state/types'
 
 // The recorder must survive moving from "Record?" to "Recording", so it lives outside React.
@@ -135,6 +136,9 @@ export function RecAskScreen() {
 const mmss = (ms: number) => `${String(Math.floor(ms / 60000)).padStart(2, '0')}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`
 
 /** Screen 10b: recording with timer, live waveform, pause/resume and stop. */
+/** Below this confidence a live-word line counts as unclear. */
+const UNCLEAR_BELOW = 0.6
+
 export function RecordingScreen() {
   const { t, update, go, event, prefs } = useStore()
   // Live words: off until she turns them on and agrees to the speech service (it may send sound to its servers)
@@ -146,11 +150,14 @@ export function RecordingScreen() {
   const stopLive = useRef<(() => void) | null>(null)
   const linesRef = useRef<string[]>([])
   linesRef.current = lines
+  const unclearRef = useRef<string[]>([])
   const listBox = useRef<HTMLDivElement>(null)
   const startWords = () => {
     stopLive.current?.()
-    stopLive.current = liveTranscribe(prefs.lang, (text, final) => {
-      if (final) { setLines((l) => [...l, text]); setInterim('') } else setInterim(text)
+    // Listens in her app language. (The browser can't write Hindi and English each in its own script in one
+    // transcript; that needs a speech service with language detection, planned as a next step.)
+    stopLive.current = liveTranscribe(prefs.lang, (text, final, conf) => {
+      if (final) { setLines((l) => [...l, text]); setInterim(''); if (conf !== undefined && conf < UNCLEAR_BELOW) unclearRef.current.push(text) } else setInterim(text)
     }, (err) => { setLiveErr(err === 'denied' ? t.liveDenied : t.liveFail); setLive(false); stopLive.current = null })
   }
   const endWords = () => { stopLive.current?.(); stopLive.current = null; setInterim('') }
@@ -186,7 +193,7 @@ export function RecordingScreen() {
     activeRecorder = null
     const id = uid()
     await saveBlob(id, blob)
-    update((d) => ({ ...d, visit: { ...d.visit, recordingId: id, durationMs: dur, simulated: true, liveText: linesRef.current.length ? linesRef.current : undefined, stage: 'recorded', summary: undefined, summaryConfirmed: false, quickAnswer: undefined } }))
+    update((d) => ({ ...d, visit: { ...d.visit, recordingId: id, durationMs: dur, simulated: true, liveText: linesRef.current.length ? linesRef.current : undefined, liveUnclear: unclearRef.current.length ? [...unclearRef.current] : undefined, stage: 'recorded', summary: undefined, summaryConfirmed: false, quickAnswer: undefined } }))
     event('visit', 'recorded')
     setTimeout(() => go(data_hasQuestions() ? 'beforeleave' : 'quickcheck', {}, { replace: true }), 900)
   }
@@ -230,7 +237,7 @@ export function RecordingScreen() {
         <H1>{t.liveAskH}</H1>
         <p className="m-0">{t.liveAskBody}</p>
         <div className="flex flex-col gap-2 mt-3">
-          <Btn onClick={() => { setAsk(false); setLive(true); setLines([]); if (!paused) startWords() }}>{t.liveAgree}</Btn>
+          <Btn onClick={() => { setAsk(false); setLive(true); setLines([]); unclearRef.current = []; if (!paused) startWords() }}>{t.liveAgree}</Btn>
           <Btn kind="ghost" onClick={() => setAsk(false)}>{t.liveNo}</Btn>
         </div>
       </Sheet>
@@ -265,12 +272,47 @@ export function QuickCheckScreen() {
   useVoiceOptions(t.quickOpts, pick)
   return (
     <Screen title={t.quickH} step="11" caption={t.capQuick}>
+      <Suggestions />
       <Tag>{t.simulated}</Tag>
       <p className="m-0 text-ink-soft">{t.quickSub}</p>
       <H1>{t.quickQ}</H1>
       <div role="radiogroup" className="flex flex-col gap-2.5">{t.quickOpts.map((o, i) => <Choice key={o} selected={data.visit.quickAnswer === i} onClick={() => pick(i)}>{o}</Choice>)}</div>
       <PlayRecording />
     </Screen>
+  )
+}
+
+/** Questions to ask before leaving, worked out on the phone from the live words (see logic/suggest.ts). */
+function Suggestions() {
+  const { t, data, update } = useStore()
+  const v = data.visit
+  const { keys, again } = suggestQuestions(v.liveText, v.liveUnclear)
+  const asked = (text: string) => v.questions.some((q) => q.text === text)
+  const add = (text: string) => { if (!asked(text)) update((d) => ({ ...d, visit: { ...d.visit, questions: [...d.visit.questions, { id: uid(), text }] } })) }
+  const row = (text: string) => (
+    <li key={text} className="bg-white rounded-2xl p-3 flex flex-col gap-2">
+      <b className="text-[length:calc(15.5px*var(--ts))]">{text}</b>
+      {asked(text)
+        ? <span className="text-[length:calc(13.5px*var(--ts))] font-semibold text-ok">✓ {t.sugAdded}</span>
+        : <Btn kind="secondary" className="!min-h-11 self-start !px-4 text-[length:calc(14px*var(--ts))]" aria-label={`${t.sugAdd}: ${text}`} onClick={() => add(text)}>+ {t.sugAdd}</Btn>}
+    </li>
+  )
+  return (
+    <section aria-labelledby="sug-h">
+      <Card tone="mint" className="flex flex-col gap-2.5">
+        <h2 id="sug-h" className="m-0 font-serif text-[length:calc(20px*var(--ts))] text-teal-dark">{t.sugH}</h2>
+        {!v.liveText?.length ? <p className="m-0 text-ink-soft">{t.sugNone}</p> : <>
+          <p className="m-0 text-[length:calc(14px*var(--ts))] text-ink-soft">{t.sugSub}</p>
+          {again.length > 0 && <>
+            <b className="text-marigold-deep text-[length:calc(13px*var(--ts))] uppercase tracking-wide">{t.sugUnclearH}</b>
+            <ul className="list-none m-0 p-0 flex flex-col gap-2">{again.map((a) => row(t.sugAgain(a)))}</ul>
+          </>}
+          {keys.length > 0
+            ? <ul className="list-none m-0 p-0 flex flex-col gap-2">{keys.map((k) => row(t[k]))}</ul>
+            : again.length === 0 && <p className="m-0">{t.sugAllClear}</p>}
+        </>}
+      </Card>
+    </section>
   )
 }
 

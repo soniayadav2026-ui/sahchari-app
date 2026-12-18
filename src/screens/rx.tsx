@@ -2,13 +2,15 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { useEffect, useState } from 'react'
 import { Btn, Card, Chip, H1, Screen, Tag } from '../components/ui'
 import { saveBlob } from '../services/local'
+import { readImageText } from '../services/ocr'
+import { parseRx } from '../logic/rxread'
 import { useStore, uid } from '../state/store'
 import type { PlanItem } from '../state/types'
 
 type Kind = PlanItem['kind']
 type Line = { id: string; kind: Kind; text: string }
 
-/** SIMULATED reading: real reading of the photo is not connected. Example lines for her to check and correct. */
+/** Example lines, used only when the photo could not be read (PDF, unclear photo, no network for the first download). */
 const exampleLines = (lang: 'en' | 'hi'): Line[] => lang === 'hi'
   ? [
       { id: uid(), kind: 'med', text: 'आयरन की गोली, दिन में 1 बार खाने के बाद, 3 महीने' },
@@ -31,9 +33,17 @@ export function RxScreen() {
   const [url, setUrl] = useState<string>()
   const [lines, setLines] = useState<Line[]>([])
   const [busy, setBusy] = useState(false)
+  /** reading: Tesseract is working · real: lines come from her photo · example: reading failed, example lines */
+  const [source, setSource] = useState<'reading' | 'real' | 'example'>('example')
   useEffect(() => { if (!file) return; const u = URL.createObjectURL(file); setUrl(u); return () => URL.revokeObjectURL(u) }, [file])
 
-  const pick = (f?: File) => { if (!f) return; setFile(f); setLines(exampleLines(prefs.lang)) }
+  const pick = async (f?: File) => {
+    if (!f) return
+    setFile(f); setLines([]); setSource('reading')
+    const read = parseRx(await readImageText(f)).lines
+    if (read.length) { setLines(read.map((l) => ({ id: uid(), ...l }))); setSource('real') }
+    else { setLines(exampleLines(prefs.lang)); setSource('example') }
+  }
   const setLine = (id: string, p: Partial<Line>) => setLines((ls) => ls.map((l) => (l.id === id ? { ...l, ...p } : l)))
   const kept = lines.filter((l) => l.text.trim())
 
@@ -51,7 +61,7 @@ export function RxScreen() {
       return {
         ...d,
         plan: [...d.plan, ...add],
-        docs: [{ id: uid(), imageId, fileName: file.name, fields: { date: today.slice(0, 10), doctor: '', med: join('med'), test: join('test') }, savedAt: today, simulated: true, kind: 'rx' as const }, ...d.docs],
+        docs: [{ id: uid(), imageId, fileName: file.name, fields: { date: today.slice(0, 10), doctor: '', med: join('med'), test: join('test') }, savedAt: today, simulated: source !== 'real', kind: 'rx' as const }, ...d.docs],
         visit: { ...d.visit, rxSaved: true },
       }
     })
@@ -64,7 +74,7 @@ export function RxScreen() {
   return (
     <Screen title={t.rxTitle} step="6" caption={file ? t.capRxCheck : t.capRx}
       actions={<>
-        <Btn onClick={makePlan} disabled={!file || !kept.length || busy}>{t.rxMakePlan}</Btn>
+        <Btn onClick={makePlan} disabled={!file || !kept.length || busy || source === 'reading'}>{t.rxMakePlan}</Btn>
         <Btn kind="ghost" onClick={() => go('plan', {}, { replace: true })}>{t.rxLater}</Btn>
       </>}>
       <H1>{t.rxH}</H1>
@@ -88,11 +98,12 @@ export function RxScreen() {
               : <Card className="w-24 h-28 flex items-center justify-center">📄</Card>}
             <div className="flex-1 flex flex-col gap-1.5 items-start">
               <b className="text-teal-dark">{t.rxPhotoAlt}</b>
-              <button onClick={() => { setFile(null); setLines([]) }} className="min-h-11 text-teal-dark font-semibold underline">{t.rxChange}</button>
+              <button onClick={() => { setFile(null); setLines([]); setSource('example') }} className="min-h-11 text-teal-dark font-semibold underline">{t.rxChange}</button>
             </div>
           </div>
-          <Tag>{t.simulated}</Tag>
-          <Card tone="marigold"><p className="m-0 text-[length:calc(14px*var(--ts))]">{t.rxSimNote}</p></Card>
+          {source === 'reading' && <motion.p role="status" className="m-0 font-semibold text-teal-dark" animate={{ opacity: reduce ? 1 : [0.4, 1, 0.4] }} transition={{ duration: 1.2, repeat: Infinity }}>{t.rxReading}</motion.p>}
+          {source === 'real' && <><Tag tone="mint">✓ {t.rxReadReal}</Tag><Card tone="mint"><p className="m-0 text-[length:calc(14px*var(--ts))]">{t.rxReadNote}</p></Card></>}
+          {source === 'example' && <><Tag>{t.simulated}</Tag><Card tone="marigold"><p className="m-0 text-[length:calc(14px*var(--ts))]">{file.type.startsWith('image/') ? t.rxReadFail : t.rxSimNote}</p></Card></>}
           <b className="text-teal-dark">{t.rxReadH}</b>
           <ul className="list-none m-0 p-0 flex flex-col gap-2.5" aria-label={t.rxReadH}>
             <AnimatePresence initial={false}>

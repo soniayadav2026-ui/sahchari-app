@@ -4,7 +4,9 @@ import { CabinetScene, CompleteScene, GrowthScene, LibraryScene } from '../art/s
 import { Btn, Card, Chip, Field, H1, Screen, Sheet, Tag, fmtDate , SceneSlot } from '../components/ui'
 import { VOICE_NO, VOICE_YES, useVoiceOptions } from '../components/nav'
 import { saveBlob, loadBlob } from '../services/local'
-import { renderCard, shareFiles } from '../services/share'
+import { renderCard, saveFiles, shareFiles } from '../services/share'
+import { readImageText } from '../services/ocr'
+import { parseRx } from '../logic/rxread'
 import { useStore, uid } from '../state/store'
 import type { MilestoneId, PlanItem } from '../state/types'
 
@@ -13,8 +15,27 @@ const toLocalInput = (iso?: string) => (iso ? new Date(new Date(iso).getTime() -
 
 /** Screen 12: tests, medicines and follow-up visits, all editable, each with a reminder. */
 export function PlanScreen() {
-  const { t, data, update, go, award, prefs } = useStore()
+  const { t, data, update, go, award, prefs, toast } = useStore()
   const [edit, setEdit] = useState<PlanItem | null>(null)
+  const [report, setReport] = useState(false)
+  const [busy, setBusy] = useState(false)
+  /** A picture of her care plan, to send to family or keep. */
+  const reportFile = async () => {
+    const when = (p: PlanItem) => (/^\d{4}-\d{2}-\d{2}$/.test(p.when) ? fmtDate(p.when, prefs.lang) : p.when)
+    const lines = data.plan.map((p) => `${kindLabel(t, p.kind)}: ${p.title}${when(p) ? ` · ${when(p)}` : ''}${p.status === 'done' ? ` · ✓ ${t.doneLbl}` : ''}`)
+    const png = await renderCard({ title: t.reportH, intro: `${data.profile?.name ?? ''} · ${fmtDate(new Date().toISOString(), prefs.lang)}`, signs: lines, body: '', helps: '', foot: t.safety, urgent: false })
+    return new File([png], 'sahchari-report.png', { type: 'image/png' })
+  }
+  const sendReport = async (how: 'share' | 'save') => {
+    setBusy(true)
+    try {
+      const f = await reportFile()
+      const r = how === 'share' ? await shareFiles([f], t.reportH) : await saveFiles([f])
+      if (r === 'failed') { toast(t.shareFailed, 'error'); return }
+      toast(r === 'cancelled' ? t.shareCancelled : r === 'shared' ? t.summarySaved : t.downloadedH)
+      if (r !== 'cancelled') setReport(false)
+    } finally { setBusy(false) }
+  }
   useEffect(() => { if (data.plan.length) award('m_plan') }, [data.plan.length, award])
   const save = (it: PlanItem) => {
     if (!it.title.trim()) return
@@ -25,6 +46,7 @@ export function PlanScreen() {
     <Screen title={t.planTitle} step="12" caption={t.capPlan} actions={<>
       <Btn onClick={() => go('reminders')} disabled={!data.plan.length}>{t.toReminders}</Btn>
       <Btn kind="secondary" onClick={() => go('doc')}>{t.addDoc}</Btn>
+      <Btn kind="secondary" onClick={() => setReport(true)} disabled={!data.plan.length}>{t.reportBtn}</Btn>
     </>}>
       <SceneSlot><CabinetScene alt={t.planTitle} items={data.plan.length} /></SceneSlot>
       {!data.plan.length && <Card tone="mint"><p className="m-0">{t.planEmpty}</p></Card>}
@@ -52,6 +74,14 @@ export function PlanScreen() {
       <Btn kind="secondary" onClick={() => setEdit({ id: uid(), kind: 'test', title: '', when: '', status: 'due', remindAt: new Date(Date.now() + 86400000).toISOString() })}>+ {t.addItem}</Btn>
       <Sheet open={!!edit} onClose={() => setEdit(null)} label={t.addItem}>
         {edit && <PlanEditor item={edit} onSave={save} onRemove={() => { update((d) => ({ ...d, plan: d.plan.filter((p) => p.id !== edit.id) })); setEdit(null) }} />}
+      </Sheet>
+      <Sheet open={report} onClose={() => setReport(false)} label={t.reportH}>
+        <h2 className="font-serif text-[length:calc(22px*var(--ts))] text-teal-dark m-0">{t.reportH}</h2>
+        <p className="text-[length:calc(15px*var(--ts))]">{t.reportSub}</p>
+        <div className="flex flex-col gap-2.5">
+          <Btn onClick={() => sendReport('share')} disabled={busy}>{t.shareLbl}</Btn>
+          <Btn kind="secondary" onClick={() => sendReport('save')} disabled={busy}>{t.downloadLbl}</Btn>
+        </div>
       </Sheet>
     </Screen>
   )
@@ -184,7 +214,7 @@ export function CompleteScreen() {
   )
 }
 
-/** Screen 16: photo or file → preview → (simulated) reading → correct → save to records. */
+/** Screen 16: photo or file → preview → reading on the phone (example values if it can't be read) → correct → save to records. */
 /** A file picked on Home ("My medical history") waits here for the records screen. */
 let pendingDoc: File | null = null
 export const handDocToRecords = (f: File) => { pendingDoc = f }
@@ -194,26 +224,31 @@ export function DocScreen() {
   const [file, setFile] = useState<File | null>(null)
   const [url, setUrl] = useState<string>()
   const [fields, setFields] = useState({ date: '', doctor: '', med: '', test: '' })
+  const [source, setSource] = useState<'reading' | 'real' | 'example'>('example')
   useEffect(() => { if (!file) return; const u = URL.createObjectURL(file); setUrl(u); return () => URL.revokeObjectURL(u) }, [file])
   useEffect(() => { if (pendingDoc) { pick(pendingDoc); pendingDoc = null } }, []) // eslint-disable-line react-hooks/exhaustive-deps
-  const pick = (f?: File) => {
+  const pick = async (f?: File) => {
     if (!f) return
-    setFile(f)
-    // SIMULATED reading: real text extraction is not connected. Example values for her to correct.
-    setFields({ date: new Date().toISOString().slice(0, 10), doctor: 'Dr. (name), City Hospital', med: 'Iron tablet, once a day, 3 months', test: 'Blood test (haemoglobin)' })
+    setFile(f); setSource('reading')
+    const date = new Date().toISOString().slice(0, 10)
+    const { lines, doctor } = parseRx(await readImageText(f))
+    const join = (k: string) => lines.filter((l) => l.kind === k).map((l) => l.text).join('; ')
+    if (lines.length || doctor) { setFields({ date, doctor, med: join('med'), test: [join('test'), join('visit')].filter(Boolean).join('; ') }); setSource('real') }
+    // Could not read it: example values for her to correct, clearly marked as an example.
+    else { setFields({ date, doctor: 'Dr. (name), City Hospital', med: 'Iron tablet, once a day, 3 months', test: 'Blood test (haemoglobin)' }); setSource('example') }
   }
   const save = async () => {
     if (!file) return
     const id = uid()
     await saveBlob(id, file)
-    update((d) => ({ ...d, docs: [{ id: uid(), imageId: id, fileName: file.name, fields, savedAt: new Date().toISOString(), simulated: true, kind: 'history' as const }, ...d.docs] }))
+    update((d) => ({ ...d, docs: [{ id: uid(), imageId: id, fileName: file.name, fields, savedAt: new Date().toISOString(), simulated: source !== 'real', kind: 'history' as const }, ...d.docs] }))
     event('document', fields.test || fields.med || file.name)
     toast(t.docSaved)
     setFile(null); setUrl(undefined)
   }
   const open = async (imageId?: string) => { if (!imageId) return; const b = await loadBlob(imageId); if (b) window.open(URL.createObjectURL(b), '_blank') }
   return (
-    <Screen title={t.docTitle} step="16" actions={file ? <Btn onClick={save}>{t.saveRecords}</Btn> : undefined}>
+    <Screen title={t.docTitle} step="16" actions={file ? <Btn onClick={save} disabled={source === 'reading'}>{t.saveRecords}</Btn> : undefined}>
       <SceneSlot><LibraryScene alt={t.myRecords} count={data.docs.length} /></SceneSlot>
       {!file && (
         <div className="grid grid-cols-2 gap-3">
@@ -225,8 +260,9 @@ export function DocScreen() {
         <>
           <b className="text-teal-dark">{t.docPreview}</b>
           {file.type.startsWith('image/') ? <img src={url} alt={t.docPreview} className="w-full max-h-56 object-contain rounded-2xl bg-white" /> : <Card>📄 {file.name}</Card>}
-          <Tag>{t.simulated}</Tag>
-          <Card tone="marigold"><p className="m-0 text-[length:calc(14px*var(--ts))]">{t.extractSim}</p></Card>
+          {source === 'reading' && <p role="status" className="m-0 font-semibold text-teal-dark">{t.rxReading}</p>}
+          {source === 'real' && <><Tag tone="mint">✓ {t.rxReadReal}</Tag><Card tone="mint"><p className="m-0 text-[length:calc(14px*var(--ts))]">{t.rxReadNote}</p></Card></>}
+          {source === 'example' && <><Tag>{t.simulated}</Tag><Card tone="marigold"><p className="m-0 text-[length:calc(14px*var(--ts))]">{t.extractSim}</p></Card></>}
           <b className="text-teal-dark">{t.readH}</b>
           <p className="m-0 text-[length:calc(14px*var(--ts))] text-ink-soft">{t.pleaseCheck}</p>
           <Field id="dd" label={t.kDate} value={fields.date} onChange={(v) => setFields({ ...fields, date: v })} type="date" />
