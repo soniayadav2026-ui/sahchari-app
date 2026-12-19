@@ -154,12 +154,11 @@ export function RecordingScreen() {
   const listBox = useRef<HTMLDivElement>(null)
   const startWords = () => {
     stopLive.current?.()
-    // Listens in Hindi mode whatever her app language, so Hindi from her or the doctor is caught.
-    // Limit: English words may come out in Hindi letters or be missed. Writing each language in its own
-    // script needs a speech service with language detection (planned next step).
+    // The transcript follows her app language: Hindi app → Hindi letters, English app → English letters,
+    // whichever language she or the doctor speaks.
     stopLive.current = liveTranscribe(prefs.lang, (text, final, conf) => {
       if (final) { setLines((l) => [...l, text]); setInterim(''); if (conf !== undefined && conf < UNCLEAR_BELOW) unclearRef.current.push(text) } else setInterim(text)
-    }, (err) => { setLiveErr(err === 'denied' ? t.liveDenied : t.liveFail); setLive(false); stopLive.current = null }, { mixed: true })
+    }, (err) => { setLiveErr(err === 'denied' ? t.liveDenied : t.liveFail); setLive(false); stopLive.current = null })
   }
   const endWords = () => { stopLive.current?.(); stopLive.current = null; setInterim('') }
   useEffect(() => () => { stopLive.current?.() }, [])
