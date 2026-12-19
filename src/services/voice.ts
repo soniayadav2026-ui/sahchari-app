@@ -70,7 +70,7 @@ export function listen(lang: Lang, onText: (t: string) => void, onDone: (err?: s
  *  so it is started again). onWords(text, final, confidence): interim words replace each other; final ones are kept.
  *  confidence (0–1) is how sure the browser is; 0 or undefined means it did not say.
  *  mixed: listen for Hindi and English together, whatever her app language. The Hindi (India) model is used,
- *  because it is trained on Hindi with English words mixed in (and keeps English words in English letters).
+ *  because it is trained on Hindi with English words mixed in. English words may still come out in Hindi letters.
  *  Returns a stop function. onFail('unsupported' | 'denied' | other) when it cannot run. */
 export function liveTranscribe(lang: Lang, onWords: (text: string, final: boolean, confidence?: number) => void, onFail: (err: string) => void, opts: { mixed?: boolean } = {}) {
   let on = true

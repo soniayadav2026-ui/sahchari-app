@@ -68,7 +68,7 @@ try {
   await tap('Save my visit'); await tap('Start recording'); await tap('Yes', true); await p.waitForTimeout(1200)
   await tap('Show live words'); await tap('Yes, show live words'); await p.waitForTimeout(400)
   const langs = await p.evaluate(() => window.__sr.langs)
-  check('2. Live words use her app language (English here)', langs.at(-1) === 'en-IN', langs.join(','))
+  check('2. Live words listen in Hindi mode, even when the app is in English', langs.at(-1) === 'hi-IN', langs.join(','))
   await p.evaluate(() => window.__srSay([
     { text: 'Take this iron tablet', conf: 0.93 },
     { text: 'aapka blood test karwa lijiye', conf: 0.9 },
