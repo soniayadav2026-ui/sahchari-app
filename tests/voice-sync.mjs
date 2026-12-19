@@ -7,7 +7,7 @@ const LANG = process.argv[2] || 'en'
 const html = readFileSync('dist-artifact/index.html')
 const server = createServer((_q, r) => { r.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); r.end(html) })
 await new Promise((r) => server.listen(4322, '127.0.0.1', r))
-const b = await chromium.launch({ channel: 'msedge', headless: true })
+const b = await chromium.launch({ channel: 'msedge', headless: true, args: ['--mute-audio'] })
 const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, permissions: ['microphone'] })
 await ctx.addInitScript(() => {
   window.__spoken = []; window.__say = ''

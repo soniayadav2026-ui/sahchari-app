@@ -8,7 +8,7 @@ const html = readFileSync('dist-artifact/index.html')
 const server = createServer((_q, r) => { r.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); r.end(html) })
 await new Promise((r) => server.listen(4325, '127.0.0.1', r))
 const [label = 'now', W = '390', H = '844'] = process.argv.slice(2)
-const b = await chromium.launch({ channel: 'chrome', headless: true })
+const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--mute-audio'] })
 const p = await (await b.newContext({ viewport: { width: +W, height: +H } })).newPage()
 const tap = async (n, exact) => { await p.getByRole('button', { name: n, exact }).first().click(); await p.waitForTimeout(350) }
 await p.goto('http://127.0.0.1:4325/'); await p.getByRole('radio', { name: 'English' }).click(); await tap('Next'); await p.waitForTimeout(1800); await tap('Let’s start')

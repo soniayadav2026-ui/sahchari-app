@@ -9,7 +9,7 @@ const html = readFileSync(process.argv[2] || 'dist-artifact/index.html')
 const server = createServer((_q, r) => { r.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); r.end(html) })
 await new Promise((r) => server.listen(4323, '127.0.0.1', r))
 const URL = 'http://localhost:4323/'
-const b = await chromium.launch({ channel: 'chrome', headless: true })
+const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--mute-audio'] })
 let fails = 0
 const check = (name, ok) => { if (!ok) fails++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}`) }
 const has = async (p, loc) => { try { await loc.first().waitFor({ state: 'visible', timeout: 3000 }); return true } catch { return false } }

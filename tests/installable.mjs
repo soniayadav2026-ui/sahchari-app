@@ -7,7 +7,7 @@ import { join } from 'node:path'
 const url = process.argv[2] || 'https://sahchari-app.vercel.app/'
 // A normal (not private) browser profile: Chrome never offers installs in private windows
 const dir = mkdtempSync(join(tmpdir(), 'sahchari-install-'))
-const ctx = await chromium.launchPersistentContext(dir, { channel: 'chrome', headless: true, viewport: { width: 390, height: 844 } })
+const ctx = await chromium.launchPersistentContext(dir, { channel: 'chrome', headless: true, args: ['--mute-audio'], viewport: { width: 390, height: 844 } })
 const p = ctx.pages()[0] || await ctx.newPage()
 await p.goto(url, { waitUntil: 'networkidle' }); await p.waitForTimeout(2500)
 const cdp = await ctx.newCDPSession(p)

@@ -6,7 +6,7 @@ mkdirSync('tests/shots-hi', { recursive: true })
 const html = readFileSync('dist-artifact/index.html')
 const server = createServer((_q, r) => { r.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); r.end(html) })
 await new Promise((r) => server.listen(4318, '127.0.0.1', r))
-const b = await chromium.launch({ channel: 'msedge', headless: true })
+const b = await chromium.launch({ channel: 'msedge', headless: true, args: ['--mute-audio'] })
 const p = await (await b.newContext({ viewport: { width: 360, height: 800 }, deviceScaleFactor: 2 })).newPage()
 const over = []
 const shot = async (n) => { await p.waitForTimeout(500); if (await p.evaluate(() => [...document.querySelectorAll('main, body')].some((m) => m.scrollWidth > m.clientWidth + 1))) over.push(n); await p.screenshot({ path: `tests/shots-hi/${n}.png` }) }

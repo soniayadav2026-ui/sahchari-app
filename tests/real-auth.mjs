@@ -6,7 +6,7 @@ import { extname, join } from 'node:path'
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
 const server = createServer((q, r) => { let f = join('dist', q.url.split('?')[0]); if (!existsSync(f) || f.endsWith('dist') || f.endsWith('dist\\')) f = 'dist/index.html'; r.writeHead(200, { 'content-type': types[extname(f)] || 'application/octet-stream' }); r.end(readFileSync(f)) })
 await new Promise((r) => server.listen(4319, '127.0.0.1', r))
-const b = await chromium.launch({ channel: 'msedge', headless: true })
+const b = await chromium.launch({ channel: 'msedge', headless: true, args: ['--mute-audio'] })
 const p = await (await b.newContext({ viewport: { width: 390, height: 844 } })).newPage()
 await p.goto('http://127.0.0.1:4319/')
 await p.getByRole('radio', { name: 'English' }).click(); await p.getByRole('button', { name: 'Next' }).click(); await p.waitForTimeout(2200)

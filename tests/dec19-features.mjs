@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs'
 const html = readFileSync('dist-artifact/index.html')
 const server = createServer((_q, r) => { r.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); r.end(html) })
 await new Promise((r) => server.listen(4335, '127.0.0.1', r))
-const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] })
+const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--mute-audio', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] })
 const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, permissions: ['microphone'], acceptDownloads: true })
 // A stand-in for the browser's speech recognition: records which language was asked for, and lets the test "speak".
 await ctx.addInitScript(() => {

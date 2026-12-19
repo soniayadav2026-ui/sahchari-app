@@ -2,7 +2,7 @@
 // with a "coming soon" note and Send code stays off. Run: node tests/live-signup.mjs [url]
 import { chromium } from 'playwright-core'
 const url = process.argv[2] || 'https://sahchari-app.vercel.app/'
-const b = await chromium.launch({ channel: 'chrome', headless: true })
+const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--mute-audio'] })
 const p = await (await b.newContext({ viewport: { width: 390, height: 844 } })).newPage()
 await p.goto(url, { waitUntil: 'networkidle' })
 await p.getByRole('radio', { name: 'English' }).click(); await p.getByRole('button', { name: 'Next' }).click(); await p.waitForTimeout(2000)

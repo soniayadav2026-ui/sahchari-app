@@ -9,7 +9,7 @@ const html = readFileSync('dist-artifact/index.html')
 const server = createServer((_q, r) => { r.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); r.end(html) })
 await new Promise((r) => server.listen(4326, '127.0.0.1', r))
 const [W = '390', H = '844'] = process.argv.slice(2)
-const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] })
+const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--mute-audio', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] })
 const ctx = await b.newContext({ viewport: { width: +W, height: +H }, permissions: ['microphone'] })
 await ctx.addInitScript(() => {
   window.__sr = { starts: [], aborts: 0 }

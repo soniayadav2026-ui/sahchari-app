@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 const html = readFileSync(process.argv[2])
 const server = createServer((_q, r) => { r.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); r.end(html) })
 await new Promise((r) => server.listen(4330, '127.0.0.1', r))
-const b = await chromium.launch({ channel: 'msedge', headless: true })
+const b = await chromium.launch({ channel: 'msedge', headless: true, args: ['--mute-audio'] })
 for (const [w, h, name] of [[360, 800, 'small phone'], [390, 844, 'phone 390x844'], [430, 932, 'large phone'], [1280, 800, 'laptop'], [1920, 1080, 'desktop']]) {
   const p = await (await b.newContext({ viewport: { width: w, height: h } })).newPage()
   await p.goto('http://127.0.0.1:4330/'); await p.waitForTimeout(600)

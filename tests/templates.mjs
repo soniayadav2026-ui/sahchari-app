@@ -29,7 +29,7 @@ const fontPx = async (p) => parseFloat(await p.locator('main button.rounded-full
 
 for (const [name, channel] of [['Edge', 'msedge'], ['Chrome', 'chrome']]) {
   let browser
-  try { browser = await chromium.launch({ channel, headless: true }) } catch { console.log(`SKIP  ${name} is not installed on this PC`); continue }
+  try { browser = await chromium.launch({ channel, headless: true, args: ['--mute-audio'] }) } catch { console.log(`SKIP  ${name} is not installed on this PC`); continue }
   // Phone version
   { const { p, errors } = await signedIn(browser, 'phone', 390, 844, { mobile: true, dpr: 2.75 })
     pass(`${name} · Phone version on an Android-size screen fills 390 × 844`, (await frame(p)) === '390 × 844', await frame(p))

@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs'
 const html = readFileSync('dist-artifact/index.html')
 const server = createServer((_q, r) => { r.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); r.end(html) })
 await new Promise((r) => server.listen(4321, '127.0.0.1', r))
-const b = await chromium.launch({ channel: 'msedge', headless: true })
+const b = await chromium.launch({ channel: 'msedge', headless: true, args: ['--mute-audio'] })
 const ctx = await b.newContext({ viewport: { width: 390, height: 844 } })
 await ctx.addInitScript(() => {
   window.__log = []

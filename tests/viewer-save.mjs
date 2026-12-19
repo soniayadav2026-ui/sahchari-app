@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs'
 const html = readFileSync('dist-artifact/index.html')
 const server = createServer((_q, r) => { r.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); r.end(html) })
 await new Promise((r) => server.listen(4320, '127.0.0.1', r))
-const b = await chromium.launch({ channel: 'msedge', headless: true })
+const b = await chromium.launch({ channel: 'msedge', headless: true, args: ['--mute-audio'] })
 for (const mode of ['accept', 'decline', 'none']) {
   const ctx = await b.newContext({ viewport: { width: 390, height: 844 } })
   await ctx.addInitScript((m) => { navigator.share = async () => { throw new DOMException('blocked in frame', 'NotAllowedError') }; window.claude = { use: async (n) => { console.log('use(' + n + ')'); if (n !== 'downloads') return null; return m === 'none' ? null : { save: async (r) => { console.log('save ' + r.filename); if (m === 'decline') throw { code: 'declined', message: '' }; return { status: 'saved' } } } } } }, mode)

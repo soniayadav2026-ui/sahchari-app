@@ -15,7 +15,7 @@ const server = createServer((_q, r) => { r.writeHead(200, { 'content-type': 'tex
 await new Promise((r) => server.listen(4317, '127.0.0.1', r))
 const URL = 'http://127.0.0.1:4317/'
 
-const browser = await chromium.launch({ channel: 'msedge', headless: true, args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required'] })
+const browser = await chromium.launch({ channel: 'msedge', headless: true, args: ['--mute-audio', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required'] })
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, permissions: ['microphone'], acceptDownloads: true })
 const page = await ctx.newPage()
 const errors = []

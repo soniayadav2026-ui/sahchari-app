@@ -50,7 +50,7 @@ export const useStore = () => {
 
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false)
-  const [prefs, setPrefsState] = useState<Prefs>({ lang: 'en', voice: true })
+  const [prefs, setPrefsState] = useState<Prefs>({ lang: 'en', voice: false })
   const [account, setAccount] = useState<Account | null>(null)
   const [data, setData] = useState<AppData>(emptyData())
   const [stack, setStack] = useState<{ s: ScreenId; p: Record<string, string> }[]>([{ s: 'lang', p: {} }])

@@ -7,7 +7,7 @@ const files = { phone: readFileSync('dist-phone/index.html'), web: readFileSync(
 const server = createServer((q, r) => { r.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); r.end(q.url.startsWith('/phone') ? files.phone : files.web) })
 await new Promise((r) => server.listen(4332, '127.0.0.1', r))
 const SH = 'C:/Users/SoniaY/AppData/Local/Temp/claude/s/151016811167/scratchpad/fix-'
-const b = await chromium.launch({ channel: 'chrome', headless: true })
+const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--mute-audio'] })
 const UA = 'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36'
 const res = []; const pass = (n, ok, d = '') => { res.push(ok); console.log(`${ok ? 'PASS' : 'FAIL'}  ${n}${d ? '  — ' + d : ''}`) }
 async function start(v, vp = { width: 390, height: 844 }, name = 'Asha', stopAt) {
@@ -51,7 +51,7 @@ for (const v of ['phone', 'web']) {
   // 3 + 4. Long name and DEMO label on Home
   { const p = await start(v, undefined, 'A'.repeat(80))
     pass(`${v} · 80-letter name: no sideways scrolling`, !(await overflow(p)))
-    const m = await p.getByRole('button', { name: 'Mute voice assistant' }).first().boundingBox(); const pr = await p.getByRole('button', { name: 'My profile' }).first().boundingBox()
+    const m = await p.getByRole('button', { name: /voice assistant/ }).first().boundingBox(); const pr = await p.getByRole('button', { name: 'My profile' }).first().boundingBox()
     pass(`${v} · 80-letter name: mute and profile buttons fully on screen`, m && pr && m.x >= 0 && pr.x + pr.width <= 390, `profile right edge ${Math.round(pr.x + pr.width)} of 390`)
     pass(`${v} · Home shows the DEMO label`, await p.locator('main').getByText('DEMO', { exact: true }).isVisible())
     await p.screenshot({ path: SH + v + '-longname.png' })

@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs'
 const html = readFileSync('dist-artifact/index.html')
 const server = createServer((_q, r) => { r.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); r.end(html) })
 await new Promise((r) => server.listen(4323, '127.0.0.1', r))
-const b = await chromium.launch({ channel: 'msedge', headless: true })
+const b = await chromium.launch({ channel: 'msedge', headless: true, args: ['--mute-audio'] })
 const results = []
 const pass = (name, ok, note = '') => { results.push(ok); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${note ? '  — ' + note : ''}`) }
 const SHOTS = 'C:/Users/SoniaY/AppData/Local/Temp/claude/s/151016811167/scratchpad/'
@@ -23,7 +23,7 @@ async function open(w, h) {
   const errors = []; p.on('pageerror', (e) => errors.push(e.message))
   await p.goto('http://127.0.0.1:4323/')
   const tap = async (n, exact) => { await p.getByRole('button', { name: n, exact }).first().click(); await p.waitForTimeout(450) }
-  await p.getByRole('radio', { name: 'English' }).click(); await tap('Next'); await p.waitForTimeout(1900)
+  await p.getByRole('radio', { name: 'English' }).click(); await p.getByRole('radio', { name: 'Voice on' }).click() /* voice starts off; these tests check muting, so turn it on */; await tap('Next'); await p.waitForTimeout(1900)
   await tap('Let’s start'); await p.getByRole('checkbox').check(); await tap('Use demo account')
   await p.locator('#name').fill('Asha'); await p.getByRole('radio', { name: '25-34' }).click(); await tap('Next')
   for (const d of '11111111') await tap(d, true); { const nn = p.getByRole('button', { name: 'Not now' }); await nn.waitFor({ timeout: 3000 }).then(() => nn.click()).catch(() => {}) }

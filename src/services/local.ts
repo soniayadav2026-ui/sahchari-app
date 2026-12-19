@@ -10,7 +10,7 @@ const dataKey = (acc: string) => `sahchari:data:${acc}`
 const blobKey = (id: string) => `sahchari:blob:${id}`
 
 export async function loadPrefs(): Promise<Prefs> {
-  return (await get<Prefs>(PREFS)) ?? { lang: 'en', voice: true }
+  return (await get<Prefs>(PREFS)) ?? { lang: 'en', voice: false }
 }
 export const savePrefs = (p: Prefs) => set(PREFS, p)
 

@@ -8,7 +8,7 @@ const server = createServer((q, r) => { r.writeHead(200, { 'content-type': 'text
 await new Promise((r) => server.listen(4330, '127.0.0.1', r))
 const URL = 'http://127.0.0.1:4330/'
 const SH = 'C:/Users/SoniaY/AppData/Local/Temp/claude/s/151016811167/scratchpad/edge-'
-const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] })
+const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--mute-audio', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] })
 const UA = 'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36'
 const out = []
 const note = (area, finding, detail = '') => { out.push([area, finding, detail]); console.log(`[${area}] ${finding}${detail ? ' — ' + detail : ''}`) }
